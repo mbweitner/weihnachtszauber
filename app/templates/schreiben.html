@@ -46,6 +46,7 @@ function tab(w){const i=w=='i';$('inspect').hidden=!i;$('setup').hidden=i||runni
 let running=false;
 $('tabw').onclick=()=>tab('w');$('tabi').onclick=()=>tab('i');
 let info={};
+const gifts=()=>{try{return JSON.parse(localStorage.getItem('wz_gifts')||'{}')}catch(e){return {}}};
 if(!('NDEFReader' in window)){$('nonfc').hidden=false;$('go').disabled=true}
 let lockCode='';
 function lockActive(){return $('lock').checked&&$('mode').value=='neu'}
@@ -61,8 +62,10 @@ async function load(){
 function render(){
   const sel=Sel.get(); $('n').textContent=sel.length+' Sound'+(sel.length==1?'':'s')+' in Reihenfolge'; $('empty').hidden=sel.length>0;
   $('order').innerHTML=sel.map((id,i)=>`<li><span>${esc(info[id].label)} ${info[id].used?`<span class="badge warn">${info[id].used}× vergeben</span>`:''}</span>
+    <input class="gi" data-id="${id}" placeholder="Geschenk (optional)" value="${esc(gifts()[id]||'')}" style="flex:1 1 100%;min-height:36px;margin:.2rem 0" aria-label="Geschenk">
     <button data-i="${i}" data-d="-1" aria-label="nach oben">↑</button><button data-i="${i}" data-d="1" aria-label="nach unten">↓</button><button data-i="${i}" data-d="x" aria-label="entfernen">✕</button></li>`).join('');
   updGo()}
+$('order').oninput=e=>{if(e.target.classList.contains('gi')){const g=gifts();g[e.target.dataset.id]=e.target.value;localStorage.setItem('wz_gifts',JSON.stringify(g))}};
 $('order').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=Sel.get(),i=+b.dataset.i;
   if(b.dataset.d=='x')a.splice(i,1);else{const j=i+ +b.dataset.d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]]}Sel.set(a);render()};
 let abortCtl=null,choice=null;
@@ -84,15 +87,15 @@ async function run(kind){
     for(;;){
       abortCtl=new AbortController();choice=null;let err=null;
       try{
-        if(kind=='only'){const r=await post('/api/tags',{sound_id:s.id,allow_duplicate:dup});if(r.status==409){skipped++;$('msg').textContent='Übersprungen (schon vergeben).';break}
+        if(kind=='only'){const r=await post('/api/tags',{sound_id:s.id,allow_duplicate:dup,gift:gifts()[s.id]||''});if(r.status==409){skipped++;$('msg').textContent='Übersprungen (schon vergeben).';break}
           if(!r.ok)throw new Error((await r.json()).fehler);done++;Sel.set(Sel.get().filter(x=>x!=s.id));break}
         if($('mode').value=='alt'){
           $('msg').textContent='Sticker ans Handy halten …';
           const tk=await scanOnce(abortCtl.signal);
-          const r=await post('/api/tags/'+tk+'/sound',{sound_id:s.id,allow_duplicate:dup});const d=await r.json();
+          const r=await post('/api/tags/'+tk+'/sound',{sound_id:s.id,allow_duplicate:dup,gift:gifts()[s.id]||null});const d=await r.json();
           if(r.status==409){skipped++;$('msg').textContent=d.fehler+' Übersprungen.';break}
           if(!r.ok)throw new Error(d.fehler);done++;Sel.set(Sel.get().filter(x=>x!=s.id));break}
-        const r=await post('/api/tags',{sound_id:s.id,allow_duplicate:dup});const d=await r.json();
+        const r=await post('/api/tags',{sound_id:s.id,allow_duplicate:dup,gift:gifts()[s.id]||''});const d=await r.json();
         if(r.status==409){skipped++;$('msg').textContent=d.fehler+' Übersprungen (Mehrfachvergabe nicht freigegeben).';break}
         if(!r.ok)throw new Error(d.fehler);
         $('msg').textContent='Sticker ans Handy halten …';

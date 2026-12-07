@@ -275,7 +275,11 @@ async def api_create_tag(request: Request):
         if err:
             return err
         token = new_token(c)
-        c.execute("INSERT INTO tags(token,sound_id,note) VALUES(?,?,?)", (token, sid, body.get("note", "")))
+        recipient = (body.get("recipient") or "").strip()
+        if not recipient and sid:  # Standard: Name aus dem Sound (z. B. "Lian")
+            recipient = c.execute("SELECT name FROM sounds WHERE id=?", (sid,)).fetchone()["name"] or ""
+        c.execute("INSERT INTO tags(token,sound_id,note,gift,recipient) VALUES(?,?,?,?,?)",
+                  (token, sid, body.get("note", ""), (body.get("gift") or "").strip(), recipient))
         label = c.execute("SELECT label FROM sounds WHERE id=?", (sid,)).fetchone() if sid else None
     return {"token": token, "url": tag_url(request, s, token), "label": label["label"] if label else None}
 
@@ -292,7 +296,8 @@ async def api_assign(token: str, request: Request):
         err = _check_free(c, sid, body.get("allow_duplicate"), token)
         if err:
             return err
-        c.execute("UPDATE tags SET sound_id=?, note=? WHERE token=?", (sid, body.get("note", t["note"]), token))
+        c.execute("UPDATE tags SET sound_id=?, note=?, gift=COALESCE(?,gift), recipient=COALESCE(?,recipient) WHERE token=?",
+                  (sid, body.get("note", t["note"]), body.get("gift"), body.get("recipient"), token))
         l = c.execute("SELECT label FROM sounds WHERE id=?", (sid,)).fetchone() if sid else None
     return {"ok": True, "label": l["label"] if l else None}
 
@@ -314,12 +319,14 @@ def api_delete(token: str):
 
 
 @app.post("/tags/{token}/zuordnen")
-def assign(token: str, sound_id: str = Form(""), note: str = Form(""), next: str = Form("/tags"), allow_duplicate: str = Form("")):
+def assign(token: str, sound_id: str = Form(""), note: str = Form(""), next: str = Form("/tags"), allow_duplicate: str = Form(""),
+           gift: str = Form(None), recipient: str = Form(None)):
     with db() as c:
         sid = int(sound_id) if sound_id else None
         if _check_free(c, sid, allow_duplicate, token):
             return RedirectResponse(f"{next}{'&' if '?' in next else '?'}doppelt=1", status_code=303)
-        c.execute("UPDATE tags SET sound_id=?, note=? WHERE token=?", (sid, note, token))
+        c.execute("UPDATE tags SET sound_id=?, note=?, gift=COALESCE(?,gift), recipient=COALESCE(?,recipient) WHERE token=?",
+                  (sid, note, gift, recipient, token))
     return RedirectResponse(next if next.startswith("/") else "/tags", status_code=303)
 
 
@@ -337,9 +344,9 @@ def export_csv(request: Request):
         tags = tag_rows(c)
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
-    w.writerow(["token", "url", "sound", "notiz", "status"])
+    w.writerow(["token", "url", "sound", "für wen", "geschenk", "notiz", "status"])
     for t in tags:
-        w.writerow([t["token"], tag_url(request, s, t["token"]), t["sound_label"] or "", t["note"], status(t)])
+        w.writerow([t["token"], tag_url(request, s, t["token"]), t["sound_label"] or "", t["recipient"], t["gift"], t["note"], status(t)])
     return Response("﻿" + buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": "attachment; filename=weihnachtszauber-sticker.csv"})
 
@@ -386,7 +393,7 @@ def api_tag_info(token: str):
         t = next((r for r in tag_rows(c) if r["token"] == token), None)
     if not t:
         return JSONResponse({"bekannt": False}, status_code=404)
-    return {"bekannt": True, "token": token, "sound": t["sound_label"], "note": t["note"], "status": status(t),
+    return {"bekannt": True, "token": token, "sound": t["sound_label"], "note": t["note"], "gift": t["gift"], "recipient": t["recipient"], "status": status(t),
             "plays": t["plays"], "last_played": t["last_played"], "created": t["created"], "written_at": t["written_at"],
             "locked": bool(t["locked"])}
 

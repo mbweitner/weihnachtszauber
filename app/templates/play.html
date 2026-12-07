@@ -37,7 +37,9 @@
     <input type="hidden" name="next" value="/t/{{ token }}?admin=1">
     <label>Was liegt hinter diesem Sticker? {% if tag.label %}<small>(aktuell: {{ tag.label }})</small>{% endif %}</label>
     <select name="sound_id"><option value="">– kein Sound –</option>{% for s in sounds %}<option value="{{ s.id }}" {% if s.id==tag.sound_id %}selected{% endif %}>{{ s.label }}</option>{% endfor %}</select>
-    <input name="note" value="{{ tag.note }}" placeholder="Notiz">
+    <input name="recipient" value="{{ tag.recipient }}" placeholder="Für wen" style="margin-top:.4rem">
+    <input name="gift" value="{{ tag.gift }}" placeholder="Welches Geschenk" style="margin-top:.4rem">
+    <input name="note" value="{{ tag.note }}" placeholder="Notiz" style="margin-top:.4rem">
     <label class="check"><input type="checkbox" name="allow_duplicate" value="1"> Mehrfachvergabe erlauben</label>
     <p><button class="primary big">Speichern</button></p>
   </form>

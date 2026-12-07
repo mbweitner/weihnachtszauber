@@ -27,10 +27,20 @@ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 """
 
 
+# Nachträgliche Spalten (Tabelle, Spalte, Definition) – werden bei jedem Start ergänzt, falls sie fehlen
+MIGRATIONS = [
+    ("tags", "gift", "TEXT DEFAULT ''"),
+    ("tags", "recipient", "TEXT DEFAULT ''"),
+]
+
+
 def init():
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
     with db() as c:
         c.executescript(SCHEMA)
+        for table, col, ddl in MIGRATIONS:
+            if col not in {r["name"] for r in c.execute(f"PRAGMA table_info({table})")}:
+                c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
 
 
 @contextmanager
