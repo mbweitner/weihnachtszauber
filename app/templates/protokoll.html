@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Scan-Protokoll{% endblock %}{% block body %}
+<h1>Scan-Protokoll</h1>
+{% if token %}<p><a class="btn" href="/protokoll">← Alle Sticker</a> Nur Sticker <span class="tok">{{ token }}</span></p>{% endif %}
+<h2>Schon geöffnet?</h2>
+<div class="card">{% for o in opened %}<div class="stat"><div class="n"><b>{{ o.recipient or o.label }}</b><br><small class="muted">{{ o.gift or '' }} · {{ o.label }}</small></div>
+  <div style="flex:1;text-align:right">{% if o.first %}<span class="badge ok">geöffnet</span><br><small>{{ o.first }} ({{ o.n }}×)</small>{% else %}<span class="badge warn">noch nie</span>{% endif %}</div></div>
+{% else %}<span class="muted">Noch keine Sticker mit Sound.</span>{% endfor %}</div>
+<h2>Verlauf</h2>
+<p class="muted">Der Testmodus und die Verwaltung (▶ Öffnen) schreiben nichts ins Protokoll.</p>
+<div class="card">{% for r in rows %}<div class="stat"><div class="n"><small class="tok">{{ r.ts }}</small></div>
+  <div style="flex:1"><a href="/protokoll?token={{ r.token }}">{{ r.recipient or r.token }}</a> <small class="muted">{{ r.label or '' }}</small><br>
+  <small>{% if r.what == 'abgespielt' %}▶ abgespielt ({{ 'PC' if r.via == 'server' else 'Handy' }}){% else %}{{ OUTCOME.get(r.what, r.what) }}{% endif %}</small></div></div>
+{% else %}<span class="muted">Noch nichts protokolliert.</span>{% endfor %}</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block title %}Aufräumen{% endblock %}{% block body %}
+<h1>Aufräumen</h1>
+{% if msg %}<div class="notice ok">{{ msg }}</div>{% endif %}
+<p class="muted">Haken setzen, was weg soll, unten löschen. Es werden nur Dinge gelöscht, die nirgends verwendet werden. Vorher lohnt eine <a href="/sicherung">Sicherung</a>.</p>
+<form method="post" action="/aufraeumen/loeschen" onsubmit="return confirm('Ausgewählte Einträge endgültig löschen?')">
+<h2>Doppelte Dateien <span class="badge {{ 'warn' if o.dup_groups else 'ok' }}">{{ o.dup_groups|length }}</span></h2>
+<div class="card">{% for g in o.dup_groups %}<div style="margin-bottom:.8rem"><small class="muted">Gleicher Inhalt:</small>
+  {% for s in g %}<label class="check" style="min-height:36px"><input type="checkbox" name="sounds" value="{{ s.id }}" {{ 'disabled' if o.used[s.id] }}> <span>{{ s.label }} <small class="muted">({{ s.filename }})</small> {% if o.used[s.id] %}<span class="badge ok">{{ o.used[s.id] }}× vergeben</span>{% endif %}</span></label>{% endfor %}</div>
+{% else %}<span class="muted">✔ Keine doppelten Dateien.</span>{% endfor %}</div>
+<h2>Nicht vergebene Sounds <span class="badge {{ 'warn' if o.unused else 'ok' }}">{{ o.unused|length }}</span></h2>
+<div class="card"><label class="check"><input type="checkbox" onchange="document.querySelectorAll('.un').forEach(i=>i.checked=this.checked)"> <b>Alle</b></label>
+{% for s in o.unused %}<label class="check" style="min-height:36px"><input class="un" type="checkbox" name="sounds" value="{{ s.id }}"> <span>{{ s.label }}</span></label>{% else %}<span class="muted">✔ Alle Sounds sind vergeben.</span>{% endfor %}</div>
+<h2>Sticker ohne Sound <span class="badge {{ 'warn' if o.empty_tags else 'ok' }}">{{ o.empty_tags|length }}</span></h2>
+<div class="card"><small class="muted">Wurde ein Sticker schon beschrieben, zeigt er nach dem Löschen „kenne ich nicht“.</small>
+{% for t in o.empty_tags %}<label class="check" style="min-height:36px"><input type="checkbox" name="tags" value="{{ t.token }}" {{ 'checked' if not t.written_at }}> <span>Nr. {{ t.no }} · <span class="tok">{{ t.token }}</span> {{ t.recipient }} <small class="muted">{{ 'geschrieben' if t.written_at else 'nur angelegt' }}</small></span></label>{% else %}<br><span class="muted">✔ Keine.</span>{% endfor %}</div>
+<h2>Verwaiste Audiodateien <span class="badge {{ 'warn' if o.orphans else 'ok' }}">{{ o.orphans|length }}</span></h2>
+<div class="card">{% for f in o.orphans %}<label class="check" style="min-height:36px"><input type="checkbox" name="files" value="{{ f }}"> <span>{{ f }}</span></label>{% else %}<span class="muted">✔ Keine.</span>{% endfor %}</div>
+<p><button class="danger big">Ausgewählte löschen</button></p></form>
+{% endblock %}

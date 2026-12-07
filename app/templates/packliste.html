@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}Packliste{% endblock %}{% block body %}
+<div class="noprint">
+<h1>Packliste</h1>
+<form method="get" class="row" style="margin-bottom:1rem">
+  <select name="name" style="flex:2" onchange="this.form.submit()"><option value="">Alle Personen</option>{% for p in all_people %}<option {{ 'selected' if p==selected }}>{{ p }}</option>{% endfor %}</select>
+  <label class="check" style="margin:0"><input type="checkbox" name="seite" value="1" {{ 'checked' if seite }} onchange="this.form.submit()"> <span>Eine Person pro Seite</span></label>
+  <button type="button" class="primary" onclick="print()">🖨 Drucken</button></form>
+<p class="muted">Tipp: Im Druckdialog „Als PDF speichern“ wählen, wenn du eine Datei möchtest.</p>
+</div>
+{% for who, items in groups.items() %}
+<section class="person card {{ 'pagebreak' if seite and not loop.first }}" style="margin-bottom:1rem">
+  <h2 style="margin-top:0">{{ who }} <span class="badge">{{ items|length }} Geschenk{{ 'e' if items|length != 1 }}</span></h2>
+  <table class="pack"><thead><tr><th>✔</th><th>Nr.</th><th>Geschenk</th><th>Zettel</th><th>Notiz</th><th>Sticker</th></tr></thead><tbody>
+  {% for t in items %}<tr><td><span class="box"></span></td><td><b>{{ t.no }}</b></td><td>{{ t.gift or '–' }}</td><td>{{ t.label or '– kein Sound –' }}{% if t.unlock_date %}<br><small>ab {{ de_date(t.unlock_date) }}</small>{% endif %}</td>
+    <td>{{ t.note }}</td><td><small class="tok">{{ t.token }}</small><br><small>{{ 'geschrieben' if t.written_at else 'nicht geschrieben' }}</small></td></tr>{% endfor %}
+  </tbody></table></section>
+{% else %}<div class="notice">Noch keine Sticker.</div>{% endfor %}
+{% endblock %}

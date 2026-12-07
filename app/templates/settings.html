@@ -11,8 +11,18 @@
   <select name="device"><option value="">wie global</option><option value="handy" {% if device=='handy' %}selected{% endif %}>Handy</option><option value="server" {% if device=='server' %}selected{% endif %}>PC</option></select>
   <label>Abspielbefehl am PC (auto = mpv oder ffplay)</label>
   <input name="player_cmd" value="{{ settings.player }}">
+  <label>Ruhezeit: Lautsprecher am PC automatisch stumm (leer = aus)</label>
+  <div class="row"><input type="time" name="quiet_from" value="{{ settings.quiet_from }}" style="flex:1" aria-label="von"> <span>bis</span> <input type="time" name="quiet_to" value="{{ settings.quiet_to }}" style="flex:1" aria-label="bis"></div>
+  <small class="muted">Stumm = Scans spielen nichts am PC; die Seite bietet den Ton stattdessen auf dem Handy an. Schnell umschalten mit dem 🔊/🔇 oben rechts.</small>
+  <label class="check"><input type="checkbox" name="greet_first" {{ 'checked' if settings.greet_first=='1' }}> <span>Beim ersten Abspielen zuerst die Begrüßung (zum selben Namen), dann den Zettel</span></label>
+  <label>Abspiel-Sperre: Sticker spielen erst ab diesem Datum (für alle ohne eigenes Datum)</label>
+  <input type="date" name="unlock_global" value="{{ settings.unlock_global }}">
+  <small class="muted">Leer = keine Sperre. Einzelne Sticker können im Tab „Sticker“ ein eigenes Datum bekommen. Verwaltung (Tab „Sticker“ → ▶ Öffnen) ignoriert die Sperre.</small>
   <p><button class="primary big">Speichern</button></p>
 </form>
+<h2>Testmodus</h2>
+<form method="post" action="/testmodus" class="card"><p class="muted">Zum Ausprobieren: Abspielen zählt nicht in der Statistik, Sticker bleiben „ungespielt“, Abspiel-Sperren werden ignoriert.</p>
+  {% if test_mode(settings) %}<b>🧪 Testmodus ist AN.</b> <button name="on" value="0" class="primary">Beenden</button>{% else %}<button name="on" value="1">Testmodus einschalten</button>{% endif %}</form>
 <h2>Zertifikat für das Handy</h2>
 <p><a class="btn" href="/ca.crt">⬇ CA-Zertifikat herunterladen (.crt)</a></p>
 <small class="muted">Erzeugt mit <code>scripts/zertifikat.sh</code>, Anleitung im README.</small>

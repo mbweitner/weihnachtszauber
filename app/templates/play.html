@@ -1,6 +1,9 @@
 {% set bare = true %}{% extends "base.html" %}{% block title %}Weihnachtszauber{% endblock %}{% block body %}
 <div class="play">
-{% if not tag %}
+{% if locked is defined and locked %}
+  <h1 id="tree">🎁</h1><h2>Noch ein bisschen Geduld!</h2>
+  <p>Dieses Geschenk spricht erst am <b>{{ de_date(locked) }}</b>{% if days_left is defined %} – {% if days_left == 1 %}noch 1 Tag{% else %}noch {{ days_left }} Tage{% endif %}{% endif %}.</p>
+{% elif not tag %}
   <h1>🤔</h1><p>Diesen Sticker kenne ich nicht.</p>
 {% elif not tag.sound_id %}
   <h1>🎁</h1><p>Hier ist noch nichts hinterlegt.</p>
@@ -19,15 +22,22 @@
     setInterval(async()=>upd((await (await fetch('/api/player')).json()).status),1500);
     </script>
   {% else %}
-    <audio id="a" src="/audio/{{ tag.sound_id }}" preload="auto"></audio>
+    {% if muted %}<p class="muted">🔇 Der Lautsprecher am PC ist stumm – der Ton läuft hier auf dem Handy.</p>{% endif %}
+    <audio id="a" src="/audio/{{ queue[0] if queue else tag.sound_id }}" preload="auto"></audio>
     <button class="playbtn" id="b">▶ Abspielen</button>
+    <p id="playerr" class="notice err" hidden>Der Ton lässt sich gerade nicht abspielen. Bitte tippe noch einmal auf „Abspielen“ oder lade die Seite neu.</p>
     <div class="ctl"><button id="pause" disabled>⏸ Pause</button><button id="stop" disabled>⏹ Stopp</button></div>
     <script>
     const a=document.getElementById('a'),pb=document.getElementById('pause'),sb=document.getElementById('stop');
     const sync=()=>{pb.disabled=sb.disabled=a.paused&&a.currentTime==0;pb.textContent=(a.paused&&a.currentTime>0&&!a.ended)?'▶ Weiter':'⏸ Pause'};
     ['play','pause','ended','timeupdate'].forEach(e=>a.addEventListener(e,sync));
-    document.getElementById('b').onclick=()=>{a.currentTime=0;a.play();fetch('/t/{{ token }}/gespielt',{method:'POST',body:new URLSearchParams({via:'handy'})})};
+    const Q={{ (queue or [tag.sound_id])|tojson }};let qi=0;
+    a.addEventListener('ended',()=>{if(qi<Q.length-1){qi++;a.src='/audio/'+Q[qi];a.play()}});
+    document.getElementById('b').onclick=()=>{if(qi){qi=0;a.src='/audio/'+Q[0]}a.currentTime=0;a.play();fetch('/t/{{ token }}/gespielt',{method:'POST',body:new URLSearchParams({via:'handy'})})};
     pb.onclick=()=>a.paused?a.play():a.pause();
+    const warn=document.getElementById('playerr');
+    a.addEventListener('error',()=>{warn.hidden=false});
+    document.getElementById('b').addEventListener('click',()=>{warn.hidden=true;const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{warn.hidden=false})});
     sb.onclick=()=>{a.pause();a.currentTime=0;sync()};
     </script>
   {% endif %}
@@ -37,7 +47,9 @@
     <input type="hidden" name="next" value="/t/{{ token }}?admin=1">
     <label>Was liegt hinter diesem Sticker? {% if tag.label %}<small>(aktuell: {{ tag.label }})</small>{% endif %}</label>
     <select name="sound_id"><option value="">– kein Sound –</option>{% for s in sounds %}<option value="{{ s.id }}" {% if s.id==tag.sound_id %}selected{% endif %}>{{ s.label }}</option>{% endfor %}</select>
-    <input name="note" value="{{ tag.note }}" placeholder="Notiz">
+    <input name="recipient" value="{{ tag.recipient }}" placeholder="Für wen" style="margin-top:.4rem">
+    <input name="gift" value="{{ tag.gift }}" placeholder="Welches Geschenk" style="margin-top:.4rem">
+    <input name="note" value="{{ tag.note }}" placeholder="Notiz" style="margin-top:.4rem">
     <label class="check"><input type="checkbox" name="allow_duplicate" value="1"> Mehrfachvergabe erlauben</label>
     <p><button class="primary big">Speichern</button></p>
   </form>

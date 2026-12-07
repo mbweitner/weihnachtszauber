@@ -171,10 +171,28 @@ def draw_name(c, text, x, y, w, h, st: NameStyle, label_h=0):
     c.restoreState()
 
 
-def draw_cell(c, reader, x, y_top, w, h, person, st, label_h, caption=None, border=True):
+def draw_number(c, number, x, y, w, h, pos):
+    """Kleines rundes Nummernschild in einer Ecke des Bildes (x, y = linke untere Ecke)."""
+    r = min(w, h) * 0.13
+    r = max(r, 3.2 * mm)
+    cx = x + r + 1.5 * mm if pos in ("tl", "bl") else x + w - r - 1.5 * mm
+    cy = y + h - r - 1.5 * mm if pos in ("tl", "tr") else y + r + 1.5 * mm
+    c.saveState()
+    c.setFillColorRGB(1, 1, 1); c.setStrokeColorRGB(.15, .2, .17); c.setLineWidth(.6)
+    c.circle(cx, cy, r, stroke=1, fill=1)
+    text = str(number)
+    size = r * (1.0 if len(text) <= 2 else 0.8 if len(text) == 3 else 0.62)
+    c.setFillColorRGB(.1, .15, .12); c.setFont("Helvetica-Bold", size)
+    c.drawCentredString(cx, cy - size * .35, text)
+    c.restoreState()
+
+
+def draw_cell(c, reader, x, y_top, w, h, person, st, label_h, caption=None, border=True, number=None, num_pos="tl"):
     c.drawImage(reader, x, y_top - h, w, h)
     if border:
         c.setStrokeColorRGB(.6, .6, .6); c.setLineWidth(.3); c.rect(x, y_top - h, w, h)
+    if number is not None:
+        draw_number(c, number, x, y_top - h, w, h, num_pos if num_pos in ("tl", "tr", "bl", "br") else "tl")
     if person:
         draw_name(c, person, x, y_top - h, w, h, st, label_h)
     elif caption:
@@ -183,7 +201,8 @@ def draw_cell(c, reader, x, y_top, w, h, person, st, label_h, caption=None, bord
 
 
 def make_pdf(images, width_mm, height_mm, repeat=1, max_total=None, interleave=False, gap_mm=4, margin_mm=10,
-             fit="fill", labels=False, border=True, landscape_mode=False, cycle=False, people=None, style=None):
+             fit="fill", labels=False, border=True, landscape_mode=False, cycle=False, people=None, style=None,
+             num_start=None, num_pos="tl"):
     """images: Liste (dateiname, bytes). Gibt (pdf_bytes, anzahl_bilder, anzahl_seiten) zurück."""
     st = style or NameStyle()
     page_w, page_h = landscape(A4) if landscape_mode else A4
@@ -213,12 +232,13 @@ def make_pdf(images, width_mm, height_mm, repeat=1, max_total=None, interleave=F
         if idx not in readers:
             readers[idx] = prepare(images[idx][1], w, h, fit)
         draw_cell(c, readers[idx], x0 + col * (w + gap), y0 - row * (h + label_h + gap), w, h, person, st, label_h,
-                  caption=Path(images[idx][0]).stem[:int(w / 4)] if labels else None, border=border)
+                  caption=Path(images[idx][0]).stem[:int(w / 4)] if labels else None, border=border,
+                  number=None if num_start is None else num_start + pos, num_pos=num_pos)
     c.save()
     return out.getvalue(), len(seq), pages
 
 
-def make_preview(image_bytes, width_mm, height_mm, person, style=None, fit="fill", border=True, width_px=640):
+def make_preview(image_bytes, width_mm, height_mm, person, style=None, fit="fill", border=True, width_px=640, number=None, num_pos="tl"):
     """Vorschau (PNG) einer einzelnen Zelle, exakt wie im PDF gezeichnet."""
     import pypdfium2 as pdfium
     st = style or NameStyle()
@@ -230,7 +250,7 @@ def make_preview(image_bytes, width_mm, height_mm, person, style=None, fit="fill
         b = io.BytesIO(); img.save(b, "PNG"); image_bytes = b.getvalue()
     out = io.BytesIO()
     c = canvas.Canvas(out, pagesize=(w + 4, h + label_h + 4))
-    draw_cell(c, prepare(image_bytes, w, h, fit), 2, h + label_h + 2, w, h, person, st, label_h, border=border)
+    draw_cell(c, prepare(image_bytes, w, h, fit), 2, h + label_h + 2, w, h, person, st, label_h, border=border, number=number, num_pos=num_pos)
     c.save()
     page = pdfium.PdfDocument(out.getvalue())[0]
     bitmap = page.render(scale=width_px / (w + 4))

@@ -16,17 +16,20 @@ import threading
 _lock = threading.Lock()
 _proc = None
 _paused = False
+_gen = 0  # Zähler: ein neuer Titel entwertet laufende Warteschlangen
 _sock = os.path.join(tempfile.gettempdir(), f"weihnachtszauber-mpv-{os.getuid()}.sock")
 
 
-def _command(setting, path):
+def _commands(setting, paths):
+    """Liste von Befehlen: mpv spielt alle Dateien als Playlist in einem Prozess, sonst je Datei ein Prozess."""
+    paths = [str(p) for p in paths]
     if setting and setting != "auto":
-        return shlex.split(setting) + [str(path)]
+        return [shlex.split(setting) + [p] for p in paths]
     if shutil.which("mpv"):
-        return ["mpv", "--no-video", "--really-quiet", f"--input-ipc-server={_sock}", str(path)]
+        return [["mpv", "--no-video", "--really-quiet", f"--input-ipc-server={_sock}"] + paths]
     if shutil.which("ffplay"):
-        return ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", str(path)]
-    return None
+        return [["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", p] for p in paths]
+    return []
 
 
 def _running():
@@ -47,7 +50,8 @@ def _ipc(cmd):
 
 
 def _kill():
-    global _proc, _paused
+    global _proc, _paused, _gen
+    _gen += 1  # laufende Warteschlange abbrechen
     if _running():
         try:
             if _paused:
@@ -63,19 +67,39 @@ def _kill():
         pass
 
 
-def play(path, setting="auto"):
-    """Startet die Wiedergabe und ersetzt einen laufenden Titel. True bei Erfolg."""
-    global _proc, _paused
-    cmd = _command(setting, path)
-    if not cmd:
+def _follow(gen, first, rest):
+    """Wartet auf das Ende des laufenden Prozesses und startet dann die nächsten Dateien der Warteschlange."""
+    global _proc
+    proc = first
+    for cmd in rest:
+        proc.wait()
+        with _lock:
+            if gen != _gen:
+                return
+            try:
+                proc = _proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError:
+                return
+
+
+def play(paths, setting="auto"):
+    """Startet die Wiedergabe (eine Datei oder eine Liste hintereinander) und ersetzt einen laufenden Titel. True bei Erfolg."""
+    global _proc, _paused, _gen
+    if not isinstance(paths, (list, tuple)):
+        paths = [paths]
+    cmds = _commands(setting, paths)
+    if not cmds:
         return False
     with _lock:
         _kill()
+        _gen += 1
         try:
-            _proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            _proc = subprocess.Popen(cmds[0], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError:
             return False
         _paused = False
+        if len(cmds) > 1:
+            threading.Thread(target=_follow, args=(_gen, _proc, cmds[1:]), daemon=True).start()
     return True
 
 

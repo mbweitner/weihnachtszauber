@@ -7,17 +7,18 @@
 <script src="/static/app.js"></script>
 </head><body>
 {% if not bare %}
-<header class="top"><a href="/">🎄 Weihnachtszauber</a><span><a href="/verbinden" aria-label="Verbinden (QR-Code)" style="display:inline-flex">📶</a><a href="/einstellungen" aria-label="Einstellungen" style="display:inline-flex">⚙</a></span></header>
-{% set p = request.url.path %}
+<header class="top"><a href="/">🎄 Weihnachtszauber</a><span style="display:flex;align-items:center"><form method="post" action="/stumm" style="margin:0"><button class="ghost" title="Lautsprecher am PC stumm/laut" aria-label="Lautsprecher am PC stumm schalten" style="background:transparent;border:0;color:inherit;font-size:1.3rem;min-width:44px">{{ '🔇' if settings and server_muted(settings) else '🔊' }}</button></form><a href="/verbinden" aria-label="Verbinden (QR-Code)" style="display:inline-flex">📶</a><a href="/einstellungen" aria-label="Einstellungen" style="display:inline-flex">⚙</a></span></header>
+{% set _path = request.url.path %}
 <nav class="tabs" aria-label="Hauptmenü">
-  <a href="/sounds" class="{{ 'on' if p.startswith('/sounds') }}"><b>🎙</b>Sounds</a>
-  <a href="/schreiben" class="{{ 'on' if p.startswith('/schreiben') }}"><b>📲</b>Schreiben</a>
-  <a href="/tags" class="{{ 'on' if p.startswith('/tags') }}"><b>🏷</b>Sticker</a>
-  <a href="/pdf" class="{{ 'on' if p.startswith('/pdf') }}"><b>🖨</b>PDF</a>
-  <a href="/statistik" class="{{ 'on' if p.startswith('/statistik') }}"><b>📊</b>Statistik</a>
+  <a href="/sounds" class="{{ 'on' if _path.startswith('/sounds') }}"><b>🎙</b>Sounds</a>
+  <a href="/schreiben" class="{{ 'on' if _path.startswith('/schreiben') }}"><b>📲</b>Schreiben</a>
+  <a href="/tags" class="{{ 'on' if _path.startswith('/tags') }}"><b>🏷</b>Sticker</a>
+  <a href="/pdf" class="{{ 'on' if _path.startswith('/pdf') }}"><b>🖨</b>PDF</a>
+  <a href="/statistik" class="{{ 'on' if _path.startswith('/statistik') }}"><b>📊</b>Statistik</a>
 </nav>
 {% endif %}
 {% if not bare %}<div class="srvbar" id="srvbar" hidden role="status"><span>🔊 Läuft am PC</span><button id="srvpause">⏸ Pause</button><button id="srvstop">⏹ Stopp</button></div>{% endif %}
+{% if settings and test_mode(settings) %}<div class="testbar">🧪 Testmodus: Abspielen wird nicht gezählt, Sperren sind aus.{% if not bare %} <form method="post" action="/testmodus" style="display:inline"><button name="on" value="0" class="ghost" style="min-height:32px">Beenden</button></form>{% endif %}</div>{% endif %}
 <main>{% block body %}{% endblock %}</main>
 <script>
 (function(){const b=document.getElementById('srvbar');if(!b)return;

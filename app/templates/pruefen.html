@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block title %}Prüfen{% endblock %}{% block body %}
+<h1>Prüfen</h1>
+<p class="muted">Alles, was vor dem Verschenken auffallen sollte. Rot braucht Aufmerksamkeit, gelb ist nur ein Hinweis.</p>
+{% macro sect(title, n, level) %}<h2>{{ title }} <span class="badge {{ 'ok' if not n else level }}">{{ n }}</span></h2>{% endmacro %}
+{{ sect('Doppelt vergebene Sounds', p.dup|length, 'bad') }}
+<div class="card">{% for s,u in p.dup %}<div class="stat"><div class="n"><b>{{ s.label }}</b></div><div style="flex:1"><small>{{ u|length }}× · {% for t in u %}<a href="/t/{{ t.token }}?admin=1">{{ t.recipient or t.token }}</a>{{ ', ' if not loop.last }}{% endfor %}</small></div></div>
+{% else %}<span class="muted">✔ Jeder vergebene Sound hängt nur an einem Sticker.</span>{% endfor %}</div>
+{{ sect('Sticker ohne Sound', p.no_sound|length, 'bad') }}
+<div class="card">{% for t in p.no_sound %}<div class="stat"><a href="/t/{{ t.token }}?admin=1" class="tok">{{ t.token }}</a> <small class="muted">{{ t.recipient }}</small></div>{% else %}<span class="muted">✔ Alle Sticker haben einen Sound.</span>{% endfor %}</div>
+{{ sect('Zugeordnet, aber nicht auf den Sticker geschrieben', p.unwritten|length, 'warn') }}
+<div class="card">{% for t in p.unwritten %}<div class="stat"><a href="/t/{{ t.token }}?admin=1" class="tok">{{ t.token }}</a> <small class="muted">{{ t.recipient }}</small></div>{% else %}<span class="muted">✔ Alles geschrieben.</span>{% endfor %}</div>
+{{ sect('Sounds ohne Sticker', p.unused|length, 'warn') }}
+<div class="card">{% for s in p.unused %}<span class="badge" style="margin:.15rem">{{ s.label }}</span>{% else %}<span class="muted">✔ Alle Sounds sind vergeben.</span>{% endfor %}
+  {% if p.unused %}<p><a class="btn" href="/sounds?free=1">In „Sounds“ anzeigen</a></p>{% endif %}</div>
+{{ sect('Audiodatei fehlt auf dem PC', p.missing|length, 'bad') }}
+<div class="card">{% for s in p.missing %}<div class="stat">{{ s.label }} <small class="muted">{{ s.filename }}</small></div>{% else %}<span class="muted">✔ Alle Dateien vorhanden.</span>{% endfor %}</div>
+{{ sect('Lücken in den Zettelnummern', p.gaps|length, 'warn') }}
+<div class="card">{% for name,miss in p.gaps %}<div class="stat"><b>{{ name }}</b>: fehlt {{ miss|join(', ') }}</div>{% else %}<span class="muted">✔ Keine Lücken.</span>{% endfor %}</div>
+{% endblock %}

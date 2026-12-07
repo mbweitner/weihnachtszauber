@@ -10,18 +10,28 @@ import segno
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
 from . import db as database
 from . import player
 from .pdf import NameStyle, list_fonts, make_pdf, make_preview
 from .db import AUDIO_DIR, db
-from .naming import KIND_TITLE, make_label, parse_filename, sort_key
+from .common import (base_url, greeting_for, server_muted, log_scan, is_locked, test_mode, today, unlock_date, import_audio, new_token, output_for, register_tool, render, sounds_sorted, status, tag_rows,
+                     tag_url, templates)
+from .naming import KIND_TITLE, sort_key
 
 HERE = Path(__file__).parent
 app = FastAPI(title="Weihnachtszauber")
+def _include_features():
+    import importlib
+    import pkgutil
+    from . import features
+    for m in pkgutil.iter_modules(features.__path__):
+        mod = importlib.import_module(f"{features.__name__}.{m.name}")
+        if hasattr(mod, "router"):
+            app.include_router(mod.router)
+
+
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
-templates = Jinja2Templates(directory=HERE / "templates")
 
 
 def lan_address():
@@ -54,73 +64,6 @@ def _startup():
     print("\n(Diese Adresse steht auch unter " + addr + "/verbinden)\n")
 
 
-# ---------- Hilfsfunktionen ----------
-def render(request, name, **ctx):
-    with db() as c:
-        ctx["settings"] = database.get_settings(c)
-    return templates.TemplateResponse(request, name, ctx)
-
-
-def base_url(request, settings):
-    b = (settings.get("base_url") or "").strip().rstrip("/")
-    return b or str(request.base_url).rstrip("/")
-
-
-def tag_url(request, settings, token):
-    return f"{base_url(request, settings)}/t/{token}"
-
-
-def sounds_sorted(c):
-    return sorted(c.execute("SELECT * FROM sounds").fetchall(), key=sort_key)
-
-
-def new_token(c):
-    while True:
-        t = secrets.token_urlsafe(6).replace("_", "x").replace("-", "y")
-        if not c.execute("SELECT 1 FROM tags WHERE token=?", (t,)).fetchone():
-            return t
-
-
-def import_audio(c, filename, data: bytes):
-    filename = Path(filename).name
-    if not filename.lower().endswith((".mp3", ".wav", ".ogg", ".m4a")):
-        return None
-    safe = re.sub(r"[^\w.\-äöüÄÖÜß]", "_", filename)
-    (AUDIO_DIR / safe).write_bytes(data)
-    kind, name, num = parse_filename(filename)
-    label = make_label(kind, name, num, filename)
-    c.execute(
-        "INSERT INTO sounds(filename,kind,name,number,label) VALUES(?,?,?,?,?) "
-        "ON CONFLICT(filename) DO UPDATE SET kind=excluded.kind,name=excluded.name,number=excluded.number,label=excluded.label",
-        (safe, kind, name, num, label))
-    return label
-
-
-def tag_rows(c):
-    return c.execute("""
-        SELECT t.*, s.label AS sound_label, s.kind AS sound_kind,
-               (SELECT COUNT(*) FROM plays p WHERE p.token=t.token) AS plays,
-               (SELECT MAX(ts) FROM plays p WHERE p.token=t.token) AS last_played
-        FROM tags t LEFT JOIN sounds s ON s.id=t.sound_id ORDER BY t.created DESC, t.rowid DESC""").fetchall()
-
-
-def status(t):
-    if t["plays"]:
-        return "abgespielt"
-    if t["sound_id"]:
-        return "zugeordnet" if t["written_at"] else "zugeordnet (nicht geschrieben)"
-    return "geschrieben" if t["written_at"] else "angelegt"
-
-
-templates.env.globals["status"] = status
-templates.env.globals["KIND_TITLE"] = KIND_TITLE
-
-
-def output_for(request, settings):
-    dev = request.cookies.get("wz_ausgabe")
-    return dev if dev in ("handy", "server") else settings["output"]
-
-
 # ---------- Seiten ----------
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
@@ -128,7 +71,9 @@ def home(request: Request):
         n = {"sounds": c.execute("SELECT COUNT(*) FROM sounds").fetchone()[0],
              "tags": c.execute("SELECT COUNT(*) FROM tags").fetchone()[0],
              "offen": c.execute("SELECT COUNT(*) FROM tags WHERE sound_id IS NULL").fetchone()[0]}
-    return render(request, "home.html", n=n)
+        from .features.pruefen import problems
+        warn = problems(c)["count"]
+    return render(request, "home.html", n=n, warn=warn)
 
 
 @app.get("/neu")
@@ -159,26 +104,30 @@ def sounds_page(request: Request, msg: str = ""):
 
 
 @app.post("/sounds/import")
-async def sounds_import(files: list[UploadFile] = File(...)):
+async def sounds_import(files: list[UploadFile] = File(...), normalize: str = Form("")):
     n = 0
+    from .features.lautstaerke import ffmpeg_ok
     with db() as c:
         for f in files:
-            if f.filename and import_audio(c, f.filename, await f.read()):
+            if f.filename and import_audio(c, f.filename, await f.read(), normalize=bool(normalize) and ffmpeg_ok()):
                 n += 1
-    return RedirectResponse(f"/sounds?msg={n}+Dateien+importiert", status_code=303)
+    warn = "" if not normalize or ffmpeg_ok() else ".+Lautstärke+NICHT+angeglichen:+ffmpeg+fehlt+(sudo+apt+install+ffmpeg)"
+    return RedirectResponse(f"/sounds?msg={n}+Dateien+importiert{warn}", status_code=303)
 
 
 @app.post("/sounds/import-ordner")
-def sounds_import_dir(path: str = Form(...)):
+def sounds_import_dir(path: str = Form(...), normalize: str = Form("")):
     d = Path(path).expanduser()
     if not d.is_dir():
         raise HTTPException(400, "Ordner nicht gefunden")
     n = 0
+    from .features.lautstaerke import ffmpeg_ok
     with db() as c:
         for f in sorted(d.iterdir()):
-            if f.is_file() and import_audio(c, f.name, f.read_bytes()):
+            if f.is_file() and import_audio(c, f.name, f.read_bytes(), normalize=bool(normalize) and ffmpeg_ok()):
                 n += 1
-    return RedirectResponse(f"/sounds?msg={n}+Dateien+importiert", status_code=303)
+    warn = "" if not normalize or ffmpeg_ok() else ".+Lautstärke+NICHT+angeglichen:+ffmpeg+fehlt+(sudo+apt+install+ffmpeg)"
+    return RedirectResponse(f"/sounds?msg={n}+Dateien+importiert{warn}", status_code=303)
 
 
 @app.post("/sounds/{sid}/loeschen")
@@ -207,7 +156,9 @@ def tags_page(request: Request):
         tags = tag_rows(c)
         sounds = sounds_sorted(c)
     urls = {t["token"]: tag_url(request, s, t["token"]) for t in tags}
-    return render(request, "tags.html", tags=tags, sounds=sounds, urls=urls)
+    from collections import Counter
+    dups = {k for k, v in Counter(t["sound_id"] for t in tags if t["sound_id"]).items() if v > 1}
+    return render(request, "tags.html", tags=tags, sounds=sounds, urls=urls, dups=dups)
 
 
 @app.get("/statistik", response_class=HTMLResponse)
@@ -243,11 +194,16 @@ def settings_page(request: Request, ok: str = ""):
 
 @app.post("/einstellungen")
 def settings_save(base_url: str = Form(""), output: str = Form("handy"), player_cmd: str = Form("auto"),
-                  device: str = Form("")):
+                  device: str = Form(""), unlock_global: str = Form(""), greet_first: str = Form(""),
+                  quiet_from: str = Form(""), quiet_to: str = Form("")):
     with db() as c:
         database.set_setting(c, "base_url", base_url.strip().rstrip("/"))
         database.set_setting(c, "output", output if output in ("handy", "server") else "handy")
         database.set_setting(c, "player", player_cmd.strip() or "auto")
+        database.set_setting(c, "unlock_global", unlock_global.strip())
+        database.set_setting(c, "greet_first", "1" if greet_first else "")
+        database.set_setting(c, "quiet_from", quiet_from.strip())
+        database.set_setting(c, "quiet_to", quiet_to.strip())
     r = RedirectResponse("/einstellungen?ok=1", status_code=303)
     if device in ("handy", "server"):
         r.set_cookie("wz_ausgabe", device, max_age=3600 * 24 * 365)
@@ -260,38 +216,68 @@ def settings_save(base_url: str = Form(""), output: str = Form("handy"), player_
 @app.get("/t/{token}", response_class=HTMLResponse)
 def play_page(request: Request, token: str, admin: str = ""):
     with db() as c:
-        t = c.execute("SELECT t.*, s.label, s.filename FROM tags t LEFT JOIN sounds s ON s.id=t.sound_id WHERE token=?", (token,)).fetchone()
+        t = c.execute("SELECT t.*, s.label, s.filename, s.kind AS sound_kind, s.name AS sound_name FROM tags t LEFT JOIN sounds s ON s.id=t.sound_id WHERE token=?", (token,)).fetchone()
         s = database.get_settings(c)
         if not t:
+            if not admin:
+                log_scan(c, request, token, "unbekannt", s)
             return render(request, "play.html", tag=None, token=token, out="handy", admin=False, sounds=[])
         out = output_for(request, s)
         sounds = sounds_sorted(c) if (admin or not t["sound_id"]) else []
+        if t["sound_id"] and not admin and is_locked(t, s):  # Abspiel-Sperre
+            d = unlock_date(t, s)
+            log_scan(c, request, token, "gesperrt", s)
+            from datetime import date as _d
+            return render(request, "play.html", tag=t, token=token, out=out, admin=False, sounds=[], locked=d,
+                          days_left=(_d.fromisoformat(d) - today()).days)
+        if not admin:
+            log_scan(c, request, token, "ok" if t["sound_id"] else "leer", s)
+        # Begrüßung vor dem Zettel beim ersten Abspielen
+        queue = [t["sound_id"]] if t["sound_id"] else []
+        files = [t["filename"]] if t["sound_id"] else []
+        if t["sound_id"] and not admin and s["greet_first"] == "1" and not c.execute("SELECT 1 FROM plays WHERE token=?", (token,)).fetchone():
+            g = greeting_for(c, {"kind": t["sound_kind"], "name": t["sound_name"]})
+            if g:
+                queue.insert(0, g["id"]); files.insert(0, g["filename"])
+        muted = False
+        if out == "server" and server_muted(s) and not admin:  # Stumm-Schalter / Ruhezeit
+            out, muted = "handy", True
         if t["sound_id"] and out == "server" and not admin:
-            if player.play(AUDIO_DIR / t["filename"], s["player"]):
-                c.execute("INSERT INTO plays(token,sound_id,via) VALUES(?,?,?)", (token, t["sound_id"], "server"))
+            if player.play([AUDIO_DIR / f for f in files], s["player"]):
+                if not test_mode(s):
+                    c.execute("INSERT INTO plays(token,sound_id,via) VALUES(?,?,?)", (token, t["sound_id"], "server"))
             else:
                 out = "handy"
-    return render(request, "play.html", tag=t, token=token, out=out, admin=bool(admin), sounds=sounds)
+    return render(request, "play.html", tag=t, token=token, out=out, admin=bool(admin), sounds=sounds, queue=queue, muted=muted)
 
 
 @app.post("/t/{token}/gespielt")
 def played(token: str, via: str = Form("handy")):
     with db() as c:
-        t = c.execute("SELECT sound_id FROM tags WHERE token=?", (token,)).fetchone()
+        t = c.execute("SELECT sound_id, unlock_date FROM tags WHERE token=?", (token,)).fetchone()
         if not t:
             raise HTTPException(404)
-        c.execute("INSERT INTO plays(token,sound_id,via) VALUES(?,?,?)", (token, t["sound_id"], via))
+        st = database.get_settings(c)
+        if is_locked(t, st):
+            raise HTTPException(403, "Noch gesperrt")
+        if not test_mode(st):  # Testmodus: nicht zählen
+            c.execute("INSERT INTO plays(token,sound_id,via) VALUES(?,?,?)", (token, t["sound_id"], via))
     return {"ok": True}
 
 
 @app.post("/t/{token}/server-abspielen")
 def server_play(token: str):
     with db() as c:
-        t = c.execute("SELECT t.sound_id, s.filename FROM tags t JOIN sounds s ON s.id=t.sound_id WHERE token=?", (token,)).fetchone()
+        t = c.execute("SELECT t.sound_id, t.unlock_date, s.filename FROM tags t JOIN sounds s ON s.id=t.sound_id WHERE token=?", (token,)).fetchone()
         if not t:
             raise HTTPException(404)
-        ok = player.play(AUDIO_DIR / t["filename"], database.get_settings(c)["player"])
-        if ok:
+        if is_locked(t, database.get_settings(c)):
+            raise HTTPException(403, "Noch gesperrt")
+        st = database.get_settings(c)
+        if server_muted(st):
+            return {"ok": False, "fehler": "Der Lautsprecher am PC ist stumm."}
+        ok = player.play(AUDIO_DIR / t["filename"], st["player"])
+        if ok and not test_mode(st):
             c.execute("INSERT INTO plays(token,sound_id,via) VALUES(?,?,?)", (token, t["sound_id"], "server"))
     return {"ok": ok, "fehler": None if ok else "Kein Abspielprogramm (mpv/ffplay) gefunden"}
 
@@ -332,7 +318,11 @@ async def api_create_tag(request: Request):
         if err:
             return err
         token = new_token(c)
-        c.execute("INSERT INTO tags(token,sound_id,note) VALUES(?,?,?)", (token, sid, body.get("note", "")))
+        recipient = (body.get("recipient") or "").strip()
+        if not recipient and sid:  # Standard: Name aus dem Sound (z. B. "Lian")
+            recipient = c.execute("SELECT name FROM sounds WHERE id=?", (sid,)).fetchone()["name"] or ""
+        c.execute("INSERT INTO tags(token,sound_id,note,gift,recipient,no) VALUES(?,?,?,?,?,(SELECT COALESCE(MAX(no),0)+1 FROM tags))",
+                  (token, sid, body.get("note", ""), (body.get("gift") or "").strip(), recipient))
         label = c.execute("SELECT label FROM sounds WHERE id=?", (sid,)).fetchone() if sid else None
     return {"token": token, "url": tag_url(request, s, token), "label": label["label"] if label else None}
 
@@ -349,7 +339,16 @@ async def api_assign(token: str, request: Request):
         err = _check_free(c, sid, body.get("allow_duplicate"), token)
         if err:
             return err
-        c.execute("UPDATE tags SET sound_id=?, note=? WHERE token=?", (sid, body.get("note", t["note"]), token))
+        c.execute("UPDATE tags SET sound_id=?, note=?, gift=COALESCE(?,gift), recipient=COALESCE(?,recipient) WHERE token=?",
+                  (sid, body.get("note", t["note"]), body.get("gift"), body.get("recipient"), token))
+        if "unlock_date" in body:
+            ud = (body["unlock_date"] or "").strip() or None
+            try:
+                if ud:
+                    __import__("datetime").date.fromisoformat(ud)
+            except ValueError:
+                return JSONResponse({"fehler": "Ungültiges Datum"}, status_code=400)
+            c.execute("UPDATE tags SET unlock_date=? WHERE token=?", (ud, token))
         l = c.execute("SELECT label FROM sounds WHERE id=?", (sid,)).fetchone() if sid else None
     return {"ok": True, "label": l["label"] if l else None}
 
@@ -371,12 +370,14 @@ def api_delete(token: str):
 
 
 @app.post("/tags/{token}/zuordnen")
-def assign(token: str, sound_id: str = Form(""), note: str = Form(""), next: str = Form("/tags"), allow_duplicate: str = Form("")):
+def assign(token: str, sound_id: str = Form(""), note: str = Form(""), next: str = Form("/tags"), allow_duplicate: str = Form(""),
+           gift: str = Form(None), recipient: str = Form(None)):
     with db() as c:
         sid = int(sound_id) if sound_id else None
         if _check_free(c, sid, allow_duplicate, token):
             return RedirectResponse(f"{next}{'&' if '?' in next else '?'}doppelt=1", status_code=303)
-        c.execute("UPDATE tags SET sound_id=?, note=? WHERE token=?", (sid, note, token))
+        c.execute("UPDATE tags SET sound_id=?, note=?, gift=COALESCE(?,gift), recipient=COALESCE(?,recipient) WHERE token=?",
+                  (sid, note, gift, recipient, token))
     return RedirectResponse(next if next.startswith("/") else "/tags", status_code=303)
 
 
@@ -394,9 +395,9 @@ def export_csv(request: Request):
         tags = tag_rows(c)
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
-    w.writerow(["token", "url", "sound", "notiz", "status"])
+    w.writerow(["nr", "token", "url", "sound", "für wen", "geschenk", "notiz", "status"])
     for t in tags:
-        w.writerow([t["token"], tag_url(request, s, t["token"]), t["sound_label"] or "", t["note"], status(t)])
+        w.writerow([t["no"], t["token"], tag_url(request, s, t["token"]), t["sound_label"] or "", t["recipient"], t["gift"], t["note"], status(t)])
     return Response("﻿" + buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": "attachment; filename=weihnachtszauber-sticker.csv"})
 
@@ -443,7 +444,7 @@ def api_tag_info(token: str):
         t = next((r for r in tag_rows(c) if r["token"] == token), None)
     if not t:
         return JSONResponse({"bekannt": False}, status_code=404)
-    return {"bekannt": True, "token": token, "sound": t["sound_label"], "note": t["note"], "status": status(t),
+    return {"bekannt": True, "token": token, "sound": t["sound_label"], "note": t["note"], "no": t["no"], "gift": t["gift"], "recipient": t["recipient"], "unlock_date": t["unlock_date"], "status": status(t),
             "plays": t["plays"], "last_played": t["last_played"], "created": t["created"], "written_at": t["written_at"],
             "locked": bool(t["locked"])}
 
@@ -469,7 +470,9 @@ def parse_style(form):
 
 @app.get("/pdf", response_class=HTMLResponse)
 def pdf_page(request: Request):
-    return render(request, "pdf.html", fonts=list_fonts())
+    with db() as c:
+        next_no = c.execute("SELECT COALESCE(MAX(no),0)+1 FROM tags").fetchone()[0]
+    return render(request, "pdf.html", fonts=list_fonts(), next_no=next_no)
 
 
 @app.post("/pdf")
@@ -494,7 +497,8 @@ async def pdf_create(request: Request):
             max_total=int(mt) if mt.strip().isdigit() else None, interleave=bool(form.get("interleave")),
             gap_mm=_f(form, "gap", 4, float), margin_mm=_f(form, "margin", 10, float),
             fit="fit" if form.get("fit") == "fit" else "fill", labels=bool(form.get("labels")), border=bool(form.get("border")),
-            landscape_mode=bool(form.get("landscape_mode")), cycle=bool(form.get("cycle")), people=people or None, style=parse_style(form))
+            landscape_mode=bool(form.get("landscape_mode")), cycle=bool(form.get("cycle")), people=people or None, style=parse_style(form),
+            num_start=_f(form, "num_start", 1, int) if form.get("num_on") else None, num_pos=form.get("num_pos") or "tl")
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception:
@@ -511,7 +515,13 @@ async def pdf_preview(request: Request):
     data = await f.read() if hasattr(f, "read") else None
     try:
         png = make_preview(data or None, _f(form, "width", 40, float), _f(form, "height", 40, float), (form.get("preview_name") or "").strip() or None,
-                           parse_style(form), fit="fit" if form.get("fit") == "fit" else "fill", border=bool(form.get("border")))
+                           parse_style(form), fit="fit" if form.get("fit") == "fit" else "fill", border=bool(form.get("border")),
+                           number=_f(form, "num_start", 1, int) if form.get("num_on") else None, num_pos=form.get("num_pos") or "tl")
     except Exception as e:
         raise HTTPException(400, f"Vorschau nicht möglich: {e}")
     return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+_include_features()
+from .features import fehler as _fehler
+_fehler.install(app)

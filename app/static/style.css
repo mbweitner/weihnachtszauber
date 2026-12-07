@@ -78,7 +78,7 @@ button.ghost{background:transparent}
 .ring{width:84px;height:84px;margin:var(--space-3) auto;border-radius:50%;border:6px solid var(--primary);animation:pulse 1.6s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 #1f5a3f66}100%{box-shadow:0 0 0 28px #1f5a3f00}}
 @media (prefers-reduced-motion:reduce){.ring{animation:none}.progress i{transition:none}}
-.order li{display:flex;gap:var(--space-2);align-items:center;padding:var(--space-1) 0;border-bottom:1px solid var(--line)}
+.order li{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;padding:var(--space-1) 0;border-bottom:1px solid var(--line)}
 .order li span{flex:1;overflow-wrap:anywhere}.order button{min-width:var(--tap);padding:0}
 .play{text-align:center;padding-top:var(--space-5)}.play h1{font-size:4.5rem;margin:.2rem}
 button.playbtn{font-size:2rem;min-height:96px;padding:0 3rem;border-radius:var(--r-lg);background:var(--accent);color:#fff;border:0;box-shadow:var(--shadow)}
@@ -99,3 +99,13 @@ code{background:var(--surface-2);padding:.1rem .3rem;border-radius:4px}
 .srvbar span{flex:1;font-weight:700}.srvbar[hidden]{display:none}
 .ctl{display:flex;gap:var(--space-3);justify-content:center;margin-top:var(--space-4)}
 .ctl button{min-height:64px;min-width:120px;font-size:1.2rem;border-radius:var(--r-md)}
+.testbar{background:var(--accent-soft);color:var(--accent);text-align:center;padding:.3rem var(--space-3);font-weight:600;font-size:.9rem;border-bottom:1px solid var(--accent)}
+table.pack{width:100%;border-collapse:collapse}table.pack th,table.pack td{padding:.4rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.box{display:inline-block;width:18px;height:18px;border:2px solid var(--muted);border-radius:4px}
+@media (max-width:719px){table.pack th:nth-child(5),table.pack td:nth-child(5){display:none}}
+@media print{
+  header.top,nav.tabs,.noprint,.testbar,.srvbar,.selbar{display:none!important}
+  body{background:#fff;color:#000}main{max-width:none;padding:0}
+  .card{box-shadow:none;border:1px solid #999;break-inside:avoid}
+  .pagebreak{break-before:page}
+}
