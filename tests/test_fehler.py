@@ -30,3 +30,9 @@ def test_player_has_error_hint(client):
     t = client.post("/api/tags", json={"sound_id": 1}).json()["token"]
     page = client.get(f"/t/{t}").text
     assert 'id="playerr"' in page and "lässt sich gerade nicht abspielen" in page
+
+
+def test_pdf_form_has_id_for_script(client):
+    # Das Script der PDF-Seite darf nicht das erste <form> der Seite (Kopfzeile) greifen
+    t = client.get("/pdf").text
+    assert 'id="pdfform"' in t and "getElementById('pdfform')" in t

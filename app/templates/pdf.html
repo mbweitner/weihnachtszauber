@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block title %}Bilder-PDF{% endblock %}{% block body %}
 <h1>Bilder als PDF</h1>
 <p class="muted">Aus einer Bilderauswahl ein A4-PDF mit einheitlicher Bildgröße, automatisch angeordnet – zum Ausdrucken und Aufkleben.</p>
-<form method="post" action="/pdf" enctype="multipart/form-data" target="_blank">
+<form id="pdfform" method="post" action="/pdf" enctype="multipart/form-data" target="_blank">
   <label>Bilder auswählen (mehrere, JPG/PNG/WebP)</label>
   <input type="file" name="files" multiple accept="image/*" required>
   <div class="grid">
@@ -58,7 +58,7 @@
   <p><button class="primary big">PDF erzeugen</button></p>
 </form>
 <script>
-const $=id=>document.getElementById(id), box=$('people'), form=document.querySelector('form');
+const $=id=>document.getElementById(id), box=$('people'), form=document.getElementById('pdfform');
 function addRow(){const d=document.createElement('div');d.className='row';d.style.marginBottom='.4rem';
  d.innerHTML='<input name="names" placeholder="Name" style="flex:2" aria-label="Name"><input name="counts" type="number" min="1" max="500" value="1" style="flex:1;max-width:6rem" aria-label="Anzahl"><button type="button" class="danger" aria-label="Entfernen">✕</button>';
  d.querySelector('button').onclick=()=>{d.remove();setEnabled();preview()};box.appendChild(d);setEnabled()}
