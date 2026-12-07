@@ -101,3 +101,21 @@ def test_player_pause_stop(client):
     t = client.post("/api/tags", json={"sound_id": 1}).json()["token"]
     page = client.get(f"/t/{t}").text
     assert "Nochmal" in page and 'id="stop"' in page
+
+
+def test_tag_info_and_pdf(client):
+    from PIL import Image
+    import io
+    upload(client, ["abschluss.mp3"])
+    t = client.post("/api/tags", json={"sound_id": 1, "note": "n"}).json()["token"]
+    d = client.get(f"/api/tags/{t}").json()
+    assert d["bekannt"] and d["sound"] == "Abschluss" and d["note"] == "n"
+    assert client.get("/api/tags/nix").status_code == 404
+    assert client.get("/schreiben").status_code == 200 and client.get("/pdf").status_code == 200
+    def png(c):
+        b = io.BytesIO(); Image.new("RGB", (120, 80), c).save(b, "PNG"); return b.getvalue()
+    files = [("files", ("a.png", png("red"), "image/png")), ("files", ("b.png", png("blue"), "image/png"))]
+    r = client.post("/pdf", files=files, data={"width": "50", "height": "50", "repeat": "30", "max_total": "50"})
+    assert r.status_code == 200 and r.content.startswith(b"%PDF") and r.headers["x-bilder"] == "50"
+    bad = client.post("/pdf", files=files, data={"width": "500", "height": "500"})
+    assert bad.status_code == 400

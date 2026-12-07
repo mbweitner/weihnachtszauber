@@ -24,6 +24,12 @@ Daten (Datenbank + MP3s) liegen in `data/` (anderer Ort: Umgebungsvariable `WZ_D
 
 **Keine Zufallsfunktionen:** jeder Sticker bekommt genau den Sound, den du gewählt hast. Ein Sound wird standardmäßig nur **einmal** vergeben; bereits vergebene werden beim Schreiben übersprungen. Mehrfachvergabe geht nur, wenn du „Mehrfachvergabe erlauben“ ausdrücklich ankreuzt (bei Änderungen im Sticker-Tab kommt eine Rückfrage).
 
+### Sticker prüfen & zurücksetzen
+Im Tab **Schreiben** gibt es oben den Reiter „Sticker prüfen & zurücksetzen“ (Android/Chrome/HTTPS). Er zeigt UID, vermuteten Chip-Typ, NDEF-Einträge (Typ, Inhalt, Größe) und, falls es ein Weihnachtszauber-Sticker ist, Sound, Notiz, Status und Wiedergaben aus der Datenbank. **Grenzen von Web NFC:** Chip-Typ (213/215/216), Gesamtspeicher und Schreibschutz-Status kann der Browser nicht auslesen; das steht auch so in der Anzeige. „Zurücksetzen“ schreibt eine leere NDEF-Nachricht (formatiert auch unbeschriebene Sticker) und löscht auf Wunsch den Datenbank-Eintrag. Dauerhaft gesperrte Sticker lassen sich nicht zurücksetzen; dann kommt eine entsprechende Meldung.
+
+### Bilder-PDF (Tab „PDF“)
+Bilder auswählen, Größe in mm (zuschneiden oder ganz zeigen), Wiederholungen je Bild **oder** maximale Gesamtzahl, gruppiert oder abwechselnd, Rand/Abstand, Hoch-/Querformat, optional Dateiname als Beschriftung und Rahmen. Es werden so viele Bilder wie möglich pro A4-Seite angeordnet, weitere Seiten folgen automatisch.
+
 ### Ausgabe
 - **Handy**: Seite mit großer Abspielfläche (iOS blockiert Autoplay, daher ein Tipp nötig).
 - **PC**: Ton läuft sofort beim Scannen am PC (mpv/ffplay). Auf der Abspielseite und (als gelbe Leiste oben) in der Verwaltung gibt es **Pause/Weiter** und **Stopp**, auch beim Testabspielen (🔊). Ein neuer Scan ersetzt den laufenden Titel. Pause läuft bei mpv über dessen IPC-Socket, sonst über SIGSTOP/SIGCONT.
