@@ -119,3 +119,11 @@ def test_tag_info_and_pdf(client):
     assert r.status_code == 200 and r.content.startswith(b"%PDF") and r.headers["x-bilder"] == "50"
     bad = client.post("/pdf", files=files, data={"width": "500", "height": "500"})
     assert bad.status_code == 400
+
+
+def test_easter_egg_tree(client):
+    upload(client, ["abschluss.mp3"])
+    t = client.post("/api/tags", json={"sound_id": 1}).json()["token"]
+    page = client.get(f"/t/{t}").text
+    assert 'id="tree"' in page and "location.href='/'" in page
+    assert 'href="/"' not in page  # kein sichtbarer Link zur Verwaltung

@@ -5,7 +5,7 @@
 {% elif not tag.sound_id %}
   <h1>🎁</h1><p>Hier ist noch nichts hinterlegt.</p>
 {% else %}
-  <h1>🎄</h1>
+  <h1 id="tree">🎄</h1>
   {% if out == 'server' and not admin %}
     <p id="state">Wird auf dem Lautsprecher abgespielt …</p>
     <button class="playbtn" id="again">▶ Nochmal</button>
@@ -43,4 +43,10 @@
   </form>
 {% endif %}
 </div>
+<script>
+/* Verstecktes Easter-Egg: 10 schnelle Tipps auf den Baum führen zur Startseite */
+(function(){const t=document.getElementById('tree');if(!t)return;let n=0,last=0;
+ t.style.userSelect='none';t.style.webkitTapHighlightColor='transparent';
+ t.addEventListener('click',()=>{const now=Date.now();n=(now-last<2000)?n+1:1;last=now;if(n>=10)location.href='/'})})();
+</script>
 {% endblock %}
