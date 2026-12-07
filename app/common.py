@@ -132,3 +132,10 @@ def greeting_for(c, sound):
         if name and (r["name"] or "").lower() == name:
             return r
     return next((r for r in sorted(rows, key=sort_key) if not r["name"]), None)
+
+
+def log_scan(c, request, token, outcome, settings):
+    """Protokolliert das Öffnen einer Sticker-Seite (nicht im Testmodus)."""
+    if test_mode(settings):
+        return
+    c.execute("INSERT INTO scans(token,outcome,ua) VALUES(?,?,?)", (token, outcome, (request.headers.get("user-agent") or "")[:200]))

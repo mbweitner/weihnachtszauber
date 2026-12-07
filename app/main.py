@@ -15,7 +15,7 @@ from . import db as database
 from . import player
 from .pdf import NameStyle, list_fonts, make_pdf, make_preview
 from .db import AUDIO_DIR, db
-from .common import (base_url, greeting_for, is_locked, test_mode, today, unlock_date, import_audio, new_token, output_for, register_tool, render, sounds_sorted, status, tag_rows,
+from .common import (base_url, greeting_for, log_scan, is_locked, test_mode, today, unlock_date, import_audio, new_token, output_for, register_tool, render, sounds_sorted, status, tag_rows,
                      tag_url, templates)
 from .naming import KIND_TITLE, sort_key
 
@@ -212,14 +212,19 @@ def play_page(request: Request, token: str, admin: str = ""):
         t = c.execute("SELECT t.*, s.label, s.filename, s.kind AS sound_kind, s.name AS sound_name FROM tags t LEFT JOIN sounds s ON s.id=t.sound_id WHERE token=?", (token,)).fetchone()
         s = database.get_settings(c)
         if not t:
+            if not admin:
+                log_scan(c, request, token, "unbekannt", s)
             return render(request, "play.html", tag=None, token=token, out="handy", admin=False, sounds=[])
         out = output_for(request, s)
         sounds = sounds_sorted(c) if (admin or not t["sound_id"]) else []
         if t["sound_id"] and not admin and is_locked(t, s):  # Abspiel-Sperre
             d = unlock_date(t, s)
+            log_scan(c, request, token, "gesperrt", s)
             from datetime import date as _d
             return render(request, "play.html", tag=t, token=token, out=out, admin=False, sounds=[], locked=d,
                           days_left=(_d.fromisoformat(d) - today()).days)
+        if not admin:
+            log_scan(c, request, token, "ok" if t["sound_id"] else "leer", s)
         # Begrüßung vor dem Zettel beim ersten Abspielen
         queue = [t["sound_id"]] if t["sound_id"] else []
         files = [t["filename"]] if t["sound_id"] else []
