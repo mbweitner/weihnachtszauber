@@ -12,7 +12,8 @@
     <div class="card"><b>Menge</b>
       <label>Wiederholungen je Bild</label><input type="number" name="repeat" value="1" min="1" max="200">
       <label>Maximale Gesamtzahl (leer = alle)</label><input type="number" name="max_total" min="1" placeholder="z. B. 60">
-      <label class="check"><input type="checkbox" name="interleave"> Abwechselnd statt gruppiert (1 2 3 1 2 3 …)</label></div>
+      <label class="check"><input type="checkbox" name="interleave"> Abwechselnd statt gruppiert (1 2 3 1 2 3 …)</label>
+      <label class="check"><input type="checkbox" name="cycle"> Auswahl wiederholen, bis die Maximalzahl erreicht ist</label></div>
     <div class="card"><b>Seite</b>
       <label>Seitenrand (mm)</label><input type="number" name="margin" value="10" min="0" max="50" step="0.5">
       <label>Abstand (mm)</label><input type="number" name="gap" value="4" min="0" max="30" step="0.5">
@@ -20,7 +21,65 @@
     <div class="card"><b>Beschriftung</b>
       <label class="check"><input type="checkbox" name="labels"> Dateiname unter dem Bild</label>
       <label class="check"><input type="checkbox" name="border" checked> Rahmen (Schneidehilfe)</label></div>
+    <div class="card" style="grid-column:1/-1"><b>Namen aufdrucken</b>
+      <label class="check"><input type="checkbox" id="usenames"> Namen mit auf die Bilder drucken</label>
+      <div id="namebox" hidden>
+        <small class="muted">Je Person Name und Anzahl. Die Bilderauswahl wird reihum verteilt; die Gesamtzahl ergibt sich aus der Summe (die Maximalzahl begrenzt sie). „Wiederholungen“ gelten dann nicht.</small>
+        <div id="people" style="margin-top:.5rem"></div>
+        <p><button type="button" class="ghost" id="addp">+ Person</button></p>
+        <div class="grid">
+          <div><label>Schriftart</label><select name="font">
+            <optgroup label="Eingebaut">{% for k,n in fonts if not k.startswith('ttf:') %}<option value="{{ k }}" {{ 'selected' if k=='Helvetica-Bold' }}>{{ n }}</option>{% endfor %}</optgroup>
+            <optgroup label="Auf diesem PC (Umlaute/Unicode)">{% for k,n in fonts if k.startswith('ttf:') %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</optgroup></select></div>
+          <div><label>Größe</label><select name="size_mode" id="size_mode"><option value="auto">Automatisch (passt zum Bild)</option><option value="fixed">Fest in pt</option></select>
+            <input type="number" name="size" id="size" value="14" min="4" max="120" step="0.5" style="margin-top:.4rem" disabled></div>
+          <div><label>Position</label><select name="vpos"><option value="bottom">Auf dem Bild, unten</option><option value="middle">Auf dem Bild, Mitte</option><option value="top">Auf dem Bild, oben</option><option value="below">Unter dem Bild</option></select></div>
+          <div><label>Ausrichtung</label><select name="hpos"><option value="center">Zentriert</option><option value="left">Links</option><option value="right">Rechts</option></select></div>
+          <div><label>Schreibrichtung</label><select name="rotation"><option value="0">Waagerecht</option><option value="90">Senkrecht, von unten nach oben</option><option value="270">Senkrecht, von oben nach unten</option><option value="180">Kopfüber</option></select></div>
+          <div><label>Textfarbe</label><input type="color" name="color" value="#1a261f"></div>
+          <div><label>Hintergrund</label><select name="bg"><option value="light">Helles Band</option><option value="dark">Dunkles Band</option><option value="custom">Eigene Farbe</option><option value="none">Kein Hintergrund</option></select>
+            <input type="color" name="bg_color" value="#ffffff" style="margin-top:.4rem"></div>
+          <div><label>Deckkraft Hintergrund</label><input type="range" name="bg_opacity" min="0" max="1" step="0.05" value="0.82"></div>
+          <div><label class="check"><input type="checkbox" name="upper"> <span>GROSSBUCHSTABEN</span></label></div>
+        </div>
+      </div></div>
+    <div class="card" style="grid-column:1/-1"><b>Vorschau</b>
+      <label class="check"><input type="checkbox" id="prevon" checked> <span>Vorschau immer anzeigen</span></label>
+      <div id="prevbox" style="text-align:center"><img id="prev" alt="Vorschau" style="max-width:100%;max-height:420px;border-radius:8px;box-shadow:var(--shadow)" hidden>
+        <p id="prevmsg" class="muted"></p></div>
+      <button type="button" id="prevbtn">Vorschau aktualisieren</button>
+      <small class="muted">Zeigt das erste Bild mit dem ersten Namen (ohne Bild: Beispielbild) genau so, wie es im PDF aussieht.</small></div>
   </div>
   <p><button class="primary big">PDF erzeugen</button></p>
 </form>
+<script>
+const $=id=>document.getElementById(id), box=$('people'), form=document.querySelector('form');
+function addRow(){const d=document.createElement('div');d.className='row';d.style.marginBottom='.4rem';
+ d.innerHTML='<input name="names" placeholder="Name" style="flex:2" aria-label="Name"><input name="counts" type="number" min="1" max="500" value="1" style="flex:1;max-width:6rem" aria-label="Anzahl"><button type="button" class="danger" aria-label="Entfernen">✕</button>';
+ d.querySelector('button').onclick=()=>{d.remove();setEnabled();preview()};box.appendChild(d);setEnabled()}
+function setEnabled(){const on=$('usenames').checked;box.querySelectorAll('input').forEach(i=>i.disabled=!on)}
+$('usenames').onchange=e=>{$('namebox').hidden=!e.target.checked;if(e.target.checked&&!box.children.length)addRow();setEnabled();preview()};
+$('addp').onclick=addRow;
+$('size_mode').onchange=()=>{$('size').disabled=$('size_mode').value!='fixed'};
+/* Vorschau: erstes Bild (verkleinert) + erster Name -> /pdf/vorschau */
+let small=null,timer=null,url=null,seq=0;
+$('prevon').checked=localStorage.getItem('wz_prev')!=='0';
+function shrink(file){return new Promise(res=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>res(b),'image/jpeg',.85)};im.onerror=()=>res(null);im.src=u})}
+form.querySelector('input[type=file]').onchange=async e=>{small=e.target.files[0]?await shrink(e.target.files[0]):null;preview()};
+function preview(force){
+  localStorage.setItem('wz_prev',$('prevon').checked?'1':'0');$('prevbtn').hidden=$('prevon').checked;
+  $('prevbox').hidden=!$('prevon').checked&&!force;if($('prevbox').hidden)return;
+  clearTimeout(timer);timer=setTimeout(async()=>{
+    const my=++seq,fd=new FormData(form);fd.delete('files');if(small)fd.append('files',small,'v.jpg');
+    const first=[...box.querySelectorAll('input[name=names]')].map(i=>i.value.trim()).find(Boolean);
+    fd.set('preview_name',$('usenames').checked?(first||'Beispielname'):'');
+    $('prevmsg').textContent='Lädt …';
+    try{const r=await fetch('/pdf/vorschau',{method:'POST',body:fd});if(my!==seq)return;
+      if(!r.ok){$('prevmsg').textContent=(await r.text()).replace(/[{}"]|detail:/g,'');return}
+      const b=await r.blob();if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);$('prev').src=url;$('prev').hidden=false;$('prevmsg').textContent=''}
+    catch(e){$('prevmsg').textContent='Vorschau nicht erreichbar'}},350)}
+form.addEventListener('input',()=>preview());form.addEventListener('change',()=>preview());
+$('prevon').onchange=()=>preview();$('prevbtn').onclick=()=>preview(true);
+preview();
+</script>
 {% endblock %}

@@ -28,7 +28,7 @@ Daten (Datenbank + MP3s) liegen in `data/` (anderer Ort: Umgebungsvariable `WZ_D
 Im Tab **Schreiben** gibt es oben den Reiter „Sticker prüfen & zurücksetzen“ (Android/Chrome/HTTPS). Er zeigt UID, vermuteten Chip-Typ, NDEF-Einträge (Typ, Inhalt, Größe) und, falls es ein Weihnachtszauber-Sticker ist, Sound, Notiz, Status und Wiedergaben aus der Datenbank. **Grenzen von Web NFC:** Chip-Typ (213/215/216), Gesamtspeicher und Schreibschutz-Status kann der Browser nicht auslesen; das steht auch so in der Anzeige. „Zurücksetzen“ schreibt eine leere NDEF-Nachricht (formatiert auch unbeschriebene Sticker) und löscht auf Wunsch den Datenbank-Eintrag. Dauerhaft gesperrte Sticker lassen sich nicht zurücksetzen; dann kommt eine entsprechende Meldung.
 
 ### Bilder-PDF (Tab „PDF“)
-Bilder auswählen, Größe in mm (zuschneiden oder ganz zeigen), Wiederholungen je Bild **oder** maximale Gesamtzahl, gruppiert oder abwechselnd, Rand/Abstand, Hoch-/Querformat, optional Dateiname als Beschriftung und Rahmen. Es werden so viele Bilder wie möglich pro A4-Seite angeordnet, weitere Seiten folgen automatisch.
+Bilder auswählen, Größe in mm (zuschneiden oder ganz zeigen), Wiederholungen je Bild **oder** maximale Gesamtzahl (auf Wunsch wiederholt sich die Auswahl zyklisch, bis die Maximalzahl erreicht ist), gruppiert oder abwechselnd, optional **Namen aufdrucken** (je Person Name + Anzahl; Schriftart inkl. der Schriften des PCs, Größe automatisch oder fest, Position oben/Mitte/unten oder unter dem Bild, Ausrichtung, Schreibrichtung waagerecht/senkrecht/kopfüber, Farben, Hintergrundband, Großbuchstaben) mit **Live-Vorschau** (abschaltbar), Rand/Abstand, Hoch-/Querformat, optional Dateiname als Beschriftung und Rahmen. Es werden so viele Bilder wie möglich pro A4-Seite angeordnet, weitere Seiten folgen automatisch.
 
 ### Ausgabe
 - **Handy**: Seite mit großer Abspielfläche (iOS blockiert Autoplay, daher ein Tipp nötig).
@@ -61,6 +61,7 @@ Die Datei `rootCAkey.pem` im Ordner `mkcert -CAROOT` ist geheim und darf den PC 
 Unter *Sticker* → **CSV für NFC Tools** laden (Token + URL). In der App „NFC Tools“ (Android/iOS) pro Sticker einen „Link/URL“-Eintrag mit der URL schreiben. Auch ein USB-Leser (z. B. ACR122U) geht.
 
 ## Schreibschutz
+Der Schalter erscheint beim Schreiben mit deutlichem Warntext und lässt „Los“ erst zu, wenn ein zufälliger 4-stelliger Code korrekt eingetippt wurde.
 „Dauerhaft schreibschützen“ ist **unumkehrbar** und wird nur nach ausdrücklicher Bestätigung ausgeführt. Erst sperren, wenn alles getestet ist.
 
 ## Sicherheit

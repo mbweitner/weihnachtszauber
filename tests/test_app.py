@@ -127,3 +127,45 @@ def test_easter_egg_tree(client):
     page = client.get(f"/t/{t}").text
     assert 'id="tree"' in page and "location.href='/'" in page
     assert 'href="/"' not in page  # kein sichtbarer Link zur Verwaltung
+
+
+def test_pdf_cycle_and_names(client):
+    from PIL import Image
+    import io
+    from app.pdf import build_items
+    assert [i for i, _ in build_items(3, 1, 8, False, True)] == [0, 1, 2, 0, 1, 2, 0, 1]
+    assert build_items(2, 1, None, False, False, [("A", 2), ("B", 1)]) == [(0, "A"), (1, "A"), (0, "B")]
+    b = io.BytesIO(); Image.new("RGB", (90, 60), "red").save(b, "PNG")
+    files = [("files", ("a.png", b.getvalue(), "image/png")), ("files", ("b.png", b.getvalue(), "image/png"))]
+    r = client.post("/pdf", files=files, data={"width": "40", "height": "40", "max_total": "30", "cycle": "on"})
+    assert r.headers["x-bilder"] == "30"
+    r = client.post("/pdf", files=files, data={"width": "40", "height": "40", "names": ["Lian", "Lea"], "counts": ["3", "2"], "vpos": "below"})
+    assert r.status_code == 200 and r.headers["x-bilder"] == "5"
+
+
+def test_lock_confirmation_ui(client):
+    t = client.get("/schreiben").text
+    assert 'id="lockcode"' in t and "unumkehrbar" in t and "lockOk()" in t
+
+
+def test_pdf_styles_and_preview(client):
+    from PIL import Image
+    import io
+    b = io.BytesIO(); Image.new("RGB", (90, 60), "red").save(b, "PNG")
+    files = [("files", ("a.png", b.getvalue(), "image/png"))]
+    base = {"width": "40", "height": "50", "names": ["Lian Müller"], "counts": ["2"]}
+    for extra in ({"rotation": "90", "hpos": "right"}, {"rotation": "180", "vpos": "top", "upper": "on"},
+                  {"size_mode": "fixed", "size": "20", "bg": "none", "font": "Times-Bold"}, {"font": "ttf:gibtsnicht"}):
+        r = client.post("/pdf", files=files, data={**base, **extra})
+        assert r.status_code == 200 and r.headers["x-bilder"] == "2", extra
+    r = client.post("/pdf/vorschau", files=files, data={**base, "preview_name": "Lian", "rotation": "270"})
+    assert r.status_code == 200 and r.content.startswith(b"\x89PNG")
+    r = client.post("/pdf/vorschau", data={"width": "40", "height": "40", "preview_name": "Beispielname"})
+    assert r.status_code == 200
+    assert "Schreibrichtung" in client.get("/pdf").text
+
+
+def test_pdf_page_script_in_body(client):
+    t = client.get("/pdf").text
+    assert "<script" not in t.split("</title>")[0].split("<title>")[1]
+    assert "function addRow" in t and t.index("function addRow") > t.index("usenames")
