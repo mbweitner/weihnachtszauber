@@ -99,3 +99,4 @@ code{background:var(--surface-2);padding:.1rem .3rem;border-radius:4px}
 .srvbar span{flex:1;font-weight:700}.srvbar[hidden]{display:none}
 .ctl{display:flex;gap:var(--space-3);justify-content:center;margin-top:var(--space-4)}
 .ctl button{min-height:64px;min-width:120px;font-size:1.2rem;border-radius:var(--r-md)}
+.testbar{background:var(--accent-soft);color:var(--accent);text-align:center;padding:.3rem var(--space-3);font-weight:600;font-size:.9rem;border-bottom:1px solid var(--accent)}

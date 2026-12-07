@@ -104,7 +104,13 @@ def unlock_date(tag, settings):
     return (tag["unlock_date"] or settings.get("unlock_global") or None) if tag else None
 
 
+def test_mode(settings):
+    return settings.get("test_mode") == "1"
+
+
 def is_locked(tag, settings):
+    if test_mode(settings):  # Testmodus ignoriert die Sperre
+        return False
     d = unlock_date(tag, settings)
     try:
         return bool(d) and date.fromisoformat(d) > today()
@@ -113,3 +119,4 @@ def is_locked(tag, settings):
 
 
 templates.env.globals["de_date"] = de_date
+templates.env.globals["test_mode"] = test_mode

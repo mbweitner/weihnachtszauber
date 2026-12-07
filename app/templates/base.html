@@ -18,6 +18,7 @@
 </nav>
 {% endif %}
 {% if not bare %}<div class="srvbar" id="srvbar" hidden role="status"><span>🔊 Läuft am PC</span><button id="srvpause">⏸ Pause</button><button id="srvstop">⏹ Stopp</button></div>{% endif %}
+{% if settings and test_mode(settings) %}<div class="testbar">🧪 Testmodus: Abspielen wird nicht gezählt, Sperren sind aus.{% if not bare %} <form method="post" action="/testmodus" style="display:inline"><button name="on" value="0" class="ghost" style="min-height:32px">Beenden</button></form>{% endif %}</div>{% endif %}
 <main>{% block body %}{% endblock %}</main>
 <script>
 (function(){const b=document.getElementById('srvbar');if(!b)return;

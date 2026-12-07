@@ -15,7 +15,7 @@ from . import db as database
 from . import player
 from .pdf import NameStyle, list_fonts, make_pdf, make_preview
 from .db import AUDIO_DIR, db
-from .common import (base_url, is_locked, today, unlock_date, import_audio, new_token, output_for, register_tool, render, sounds_sorted, status, tag_rows,
+from .common import (base_url, is_locked, test_mode, today, unlock_date, import_audio, new_token, output_for, register_tool, render, sounds_sorted, status, tag_rows,
                      tag_url, templates)
 from .naming import KIND_TITLE, sort_key
 
@@ -217,7 +217,8 @@ def play_page(request: Request, token: str, admin: str = ""):
                           days_left=(_d.fromisoformat(d) - today()).days)
         if t["sound_id"] and out == "server" and not admin:
             if player.play(AUDIO_DIR / t["filename"], s["player"]):
-                c.execute("INSERT INTO plays(token,sound_id,via) VALUES(?,?,?)", (token, t["sound_id"], "server"))
+                if not test_mode(s):
+                    c.execute("INSERT INTO plays(token,sound_id,via) VALUES(?,?,?)", (token, t["sound_id"], "server"))
             else:
                 out = "handy"
     return render(request, "play.html", tag=t, token=token, out=out, admin=bool(admin), sounds=sounds)
@@ -229,9 +230,11 @@ def played(token: str, via: str = Form("handy")):
         t = c.execute("SELECT sound_id, unlock_date FROM tags WHERE token=?", (token,)).fetchone()
         if not t:
             raise HTTPException(404)
-        if is_locked(t, database.get_settings(c)):
+        st = database.get_settings(c)
+        if is_locked(t, st):
             raise HTTPException(403, "Noch gesperrt")
-        c.execute("INSERT INTO plays(token,sound_id,via) VALUES(?,?,?)", (token, t["sound_id"], via))
+        if not test_mode(st):  # Testmodus: nicht zählen
+            c.execute("INSERT INTO plays(token,sound_id,via) VALUES(?,?,?)", (token, t["sound_id"], via))
     return {"ok": True}
 
 
@@ -243,8 +246,9 @@ def server_play(token: str):
             raise HTTPException(404)
         if is_locked(t, database.get_settings(c)):
             raise HTTPException(403, "Noch gesperrt")
-        ok = player.play(AUDIO_DIR / t["filename"], database.get_settings(c)["player"])
-        if ok:
+        st = database.get_settings(c)
+        ok = player.play(AUDIO_DIR / t["filename"], st["player"])
+        if ok and not test_mode(st):
             c.execute("INSERT INTO plays(token,sound_id,via) VALUES(?,?,?)", (token, t["sound_id"], "server"))
     return {"ok": ok, "fehler": None if ok else "Kein Abspielprogramm (mpv/ffplay) gefunden"}
 
