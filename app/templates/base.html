@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="de"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Weihnachtszauber{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+</head><body>
+{% if not bare %}<nav><a href="/">🎄 Start</a><a href="/neu">Sticker beschreiben</a><a href="/tags">Sticker</a><a href="/sounds">Sounds</a><a href="/statistik">Statistik</a><a href="/einstellungen">⚙</a></nav>{% endif %}
+<main>{% block body %}{% endblock %}</main>
+</body></html>

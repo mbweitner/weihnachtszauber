@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% block title %}Sounds{% endblock %}{% block body %}
+<h1>Sounds</h1>
+{% if msg %}<div class="ok">{{ msg }}</div>{% endif %}
+<form method="post" action="/sounds/import" enctype="multipart/form-data">
+  <label>MP3-Dateien auswählen (mehrere möglich)</label>
+  <input type="file" name="files" multiple accept="audio/*">
+  <button class="big">Importieren</button>
+</form>
+<form method="post" action="/sounds/import-ordner">
+  <label>Oder Ordner auf dem Server (z. B. /home/momo/Dokumente/Weihnachtszauber/audio)</label>
+  <input name="path" placeholder="/pfad/zum/ordner"><button>Ordner importieren</button>
+</form>
+<p class="muted">Namen erkannt aus: <code>NAME_zettel_X.mp3</code>, <code>begruessung*.mp3</code>, <code>abschluss*.mp3</code>.</p>
+<table>
+{% for s in sounds %}<tr><td>{{ s.label }}<br><small class="muted">{{ s.filename }} · {{ s.used }}× vergeben</small></td>
+<td><audio controls preload="none" src="/audio/{{ s.id }}"></audio></td>
+<td><button onclick="fetch('/sounds/{{ s.id }}/testen',{method:'POST'})">🔊 Server</button>
+<form method="post" action="/sounds/{{ s.id }}/loeschen" onsubmit="return confirm('Löschen?')"><button class="danger">✕</button></form></td></tr>
+{% else %}<tr><td>Noch keine Sounds.</td></tr>{% endfor %}
+</table>
+{% endblock %}

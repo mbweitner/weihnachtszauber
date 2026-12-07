@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}Einstellungen{% endblock %}{% block body %}
+<h1>Einstellungen</h1>
+{% if ok %}<div class="ok">Gespeichert.</div>{% endif %}
+<form method="post">
+  <label>Adresse des Servers (steht fest auf den Stickern!)</label>
+  <input name="base_url" value="{{ settings.base_url }}" placeholder="https://192.168.1.50:8443">
+  <p class="muted">Leer = Adresse, mit der du diese Seite gerade aufrufst. Vor dem Beschreiben unbedingt festlegen; ändert sie sich später, müssen alle Sticker neu geschrieben werden.</p>
+  <label>Ausgabe (global)</label>
+  <select name="output"><option value="handy" {% if settings.output=='handy' %}selected{% endif %}>Auf dem Handy</option><option value="server" {% if settings.output=='server' %}selected{% endif %}>Auf dem Server (Lautsprecher/Bluetooth am PC)</option></select>
+  <label>Ausgabe nur für dieses Gerät</label>
+  <select name="device"><option value="">wie global</option><option value="handy" {% if device=='handy' %}selected{% endif %}>Handy</option><option value="server" {% if device=='server' %}selected{% endif %}>Server</option></select>
+  <label>Abspielbefehl am Server (auto = mpv oder ffplay)</label>
+  <input name="player_cmd" value="{{ settings.player }}">
+  <label>Standard-Zuordnungsmodus</label>
+  <select name="mode">{% for k,t in modes.items() %}<option value="{{ k }}" {% if k==settings.mode %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+  <button class="big">Speichern</button>
+</form>
+{% endblock %}

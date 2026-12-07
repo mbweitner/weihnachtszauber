@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Statistik{% endblock %}{% block body %}
+<h1>Statistik</h1>
+<p>{{ ntags }} Sticker · {{ total }} Wiedergaben</p>
+<h2>Status</h2><ul>{% for k,v in counts.items() %}<li>{{ k }}: {{ v }}</li>{% else %}<li>–</li>{% endfor %}</ul>
+<h2>Meistgespielt</h2><ul>{% for r in top %}<li>{{ r.label }}: {{ r.n }}×</li>{% else %}<li>–</li>{% endfor %}</ul>
+<h2>Noch keinem Sticker zugeordnet</h2><ul>{% for r in unused %}<li>{{ r.label }}</li>{% else %}<li>–</li>{% endfor %}</ul>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block body %}
+<h1>🎄 Weihnachtszauber</h1>
+<p class="muted">{{ n.sounds }} Sounds · {{ n.tags }} Sticker · {{ n.offen }} ohne Sound</p>
+<a class="big" href="/neu">📲 Sticker beschreiben</a>
+<a class="big alt" href="/tags">🏷 Sticker &amp; Zuordnung</a>
+<a class="big alt" href="/sounds">🎙 Sounds importieren</a>
+<a class="big alt" href="/statistik">📊 Statistik</a>
+{% if not n.sounds %}<p class="hint">Noch keine Sounds vorhanden – zuerst unter „Sounds“ die MP3-Dateien importieren.</p>{% endif %}
+{% endblock %}

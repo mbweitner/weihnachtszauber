@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% block title %}Sticker{% endblock %}{% block body %}
+<h1>Sticker</h1>
+<button class="big alt" id="scan">📡 Sticker scannen &amp; zuordnen</button>
+<p id="scanmsg" class="muted"></p>
+<form method="post" action="/tags/auto-zuordnen" class="row">
+  <b>Alle ohne Sound automatisch belegen:</b>
+  <select name="mode">{% for k,t in modes.items() %}<option value="{{ k }}" {% if k==settings.mode %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+  <button>Belegen</button>
+</form>
+<p><a href="/export.csv">⬇ CSV für NFC Tools (Token + URL)</a></p>
+<table>
+<tr><th>Token</th><th>Sound / Notiz</th><th>Status</th><th></th></tr>
+{% for t in tags %}<tr id="{{ t.token }}">
+<td><a href="/t/{{ t.token }}?admin=1">{{ t.token }}</a>{% if t.locked %} 🔒{% endif %}</td>
+<td><form method="post" action="/tags/{{ t.token }}/zuordnen">
+ <select name="sound_id" onchange="this.form.submit()"><option value="">– kein Sound –</option>
+ {% for s in sounds %}<option value="{{ s.id }}" {% if s.id==t.sound_id %}selected{% endif %}>{{ s.label }}</option>{% endfor %}</select>
+ <input name="note" value="{{ t.note }}" placeholder="Notiz" onchange="this.form.submit()"></form></td>
+<td>{{ status(t) }}<br><small class="muted">{{ t.plays }}×</small></td>
+<td><a href="/t/{{ t.token }}?admin=1">▶</a>
+<form method="post" action="/tags/{{ t.token }}/reset"><button title="Statistik zurücksetzen">↺</button></form>
+<button class="danger" onclick="if(confirm('Eintrag löschen?'))fetch('/api/tags/{{ t.token }}/loeschen',{method:'POST'}).then(()=>location.reload())">✕</button></td></tr>
+{% else %}<tr><td>Noch keine Sticker.</td></tr>{% endfor %}
+</table>
+<script>
+document.getElementById('scan').onclick=async()=>{
+  const m=document.getElementById('scanmsg');
+  if(!('NDEFReader' in window)){m.textContent='Web NFC nicht verfügbar (Android/Chrome/https nötig). Alternative: Sticker mit dem iPhone antippen, die Seite bietet dann die Zuordnung an.';return}
+  try{const n=new NDEFReader();await n.scan();m.textContent='Sticker ans Handy halten …';
+   n.onreading=e=>{for(const r of e.message.records){if(r.recordType=='url'){const u=new TextDecoder().decode(r.data);const k=u.match(/\/t\/([\w]+)/);if(k){location='/t/'+k[1]+'?admin=1';return}}}m.textContent='Kein Weihnachtszauber-Sticker.'}
+  }catch(e){m.textContent='Fehler: '+e.message}};
+</script>
+{% endblock %}
