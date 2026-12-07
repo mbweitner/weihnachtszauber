@@ -15,7 +15,7 @@ from . import db as database
 from . import player
 from .pdf import NameStyle, list_fonts, make_pdf, make_preview
 from .db import AUDIO_DIR, db
-from .common import (base_url, import_audio, new_token, output_for, register_tool, render, sounds_sorted, status, tag_rows,
+from .common import (base_url, is_locked, today, unlock_date, import_audio, new_token, output_for, register_tool, render, sounds_sorted, status, tag_rows,
                      tag_url, templates)
 from .naming import KIND_TITLE, sort_key
 
@@ -186,11 +186,12 @@ def settings_page(request: Request, ok: str = ""):
 
 @app.post("/einstellungen")
 def settings_save(base_url: str = Form(""), output: str = Form("handy"), player_cmd: str = Form("auto"),
-                  device: str = Form("")):
+                  device: str = Form(""), unlock_global: str = Form("")):
     with db() as c:
         database.set_setting(c, "base_url", base_url.strip().rstrip("/"))
         database.set_setting(c, "output", output if output in ("handy", "server") else "handy")
         database.set_setting(c, "player", player_cmd.strip() or "auto")
+        database.set_setting(c, "unlock_global", unlock_global.strip())
     r = RedirectResponse("/einstellungen?ok=1", status_code=303)
     if device in ("handy", "server"):
         r.set_cookie("wz_ausgabe", device, max_age=3600 * 24 * 365)
@@ -209,6 +210,11 @@ def play_page(request: Request, token: str, admin: str = ""):
             return render(request, "play.html", tag=None, token=token, out="handy", admin=False, sounds=[])
         out = output_for(request, s)
         sounds = sounds_sorted(c) if (admin or not t["sound_id"]) else []
+        if t["sound_id"] and not admin and is_locked(t, s):  # Abspiel-Sperre
+            d = unlock_date(t, s)
+            from datetime import date as _d
+            return render(request, "play.html", tag=t, token=token, out=out, admin=False, sounds=[], locked=d,
+                          days_left=(_d.fromisoformat(d) - today()).days)
         if t["sound_id"] and out == "server" and not admin:
             if player.play(AUDIO_DIR / t["filename"], s["player"]):
                 c.execute("INSERT INTO plays(token,sound_id,via) VALUES(?,?,?)", (token, t["sound_id"], "server"))
@@ -220,9 +226,11 @@ def play_page(request: Request, token: str, admin: str = ""):
 @app.post("/t/{token}/gespielt")
 def played(token: str, via: str = Form("handy")):
     with db() as c:
-        t = c.execute("SELECT sound_id FROM tags WHERE token=?", (token,)).fetchone()
+        t = c.execute("SELECT sound_id, unlock_date FROM tags WHERE token=?", (token,)).fetchone()
         if not t:
             raise HTTPException(404)
+        if is_locked(t, database.get_settings(c)):
+            raise HTTPException(403, "Noch gesperrt")
         c.execute("INSERT INTO plays(token,sound_id,via) VALUES(?,?,?)", (token, t["sound_id"], via))
     return {"ok": True}
 
@@ -230,9 +238,11 @@ def played(token: str, via: str = Form("handy")):
 @app.post("/t/{token}/server-abspielen")
 def server_play(token: str):
     with db() as c:
-        t = c.execute("SELECT t.sound_id, s.filename FROM tags t JOIN sounds s ON s.id=t.sound_id WHERE token=?", (token,)).fetchone()
+        t = c.execute("SELECT t.sound_id, t.unlock_date, s.filename FROM tags t JOIN sounds s ON s.id=t.sound_id WHERE token=?", (token,)).fetchone()
         if not t:
             raise HTTPException(404)
+        if is_locked(t, database.get_settings(c)):
+            raise HTTPException(403, "Noch gesperrt")
         ok = player.play(AUDIO_DIR / t["filename"], database.get_settings(c)["player"])
         if ok:
             c.execute("INSERT INTO plays(token,sound_id,via) VALUES(?,?,?)", (token, t["sound_id"], "server"))
@@ -298,6 +308,14 @@ async def api_assign(token: str, request: Request):
             return err
         c.execute("UPDATE tags SET sound_id=?, note=?, gift=COALESCE(?,gift), recipient=COALESCE(?,recipient) WHERE token=?",
                   (sid, body.get("note", t["note"]), body.get("gift"), body.get("recipient"), token))
+        if "unlock_date" in body:
+            ud = (body["unlock_date"] or "").strip() or None
+            try:
+                if ud:
+                    __import__("datetime").date.fromisoformat(ud)
+            except ValueError:
+                return JSONResponse({"fehler": "Ungültiges Datum"}, status_code=400)
+            c.execute("UPDATE tags SET unlock_date=? WHERE token=?", (ud, token))
         l = c.execute("SELECT label FROM sounds WHERE id=?", (sid,)).fetchone() if sid else None
     return {"ok": True, "label": l["label"] if l else None}
 
@@ -393,7 +411,7 @@ def api_tag_info(token: str):
         t = next((r for r in tag_rows(c) if r["token"] == token), None)
     if not t:
         return JSONResponse({"bekannt": False}, status_code=404)
-    return {"bekannt": True, "token": token, "sound": t["sound_label"], "note": t["note"], "gift": t["gift"], "recipient": t["recipient"], "status": status(t),
+    return {"bekannt": True, "token": token, "sound": t["sound_label"], "note": t["note"], "gift": t["gift"], "recipient": t["recipient"], "unlock_date": t["unlock_date"], "status": status(t),
             "plays": t["plays"], "last_played": t["last_played"], "created": t["created"], "written_at": t["written_at"],
             "locked": bool(t["locked"])}
 

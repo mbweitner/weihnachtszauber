@@ -1,6 +1,9 @@
 {% set bare = true %}{% extends "base.html" %}{% block title %}Weihnachtszauber{% endblock %}{% block body %}
 <div class="play">
-{% if not tag %}
+{% if locked is defined and locked %}
+  <h1 id="tree">🎁</h1><h2>Noch ein bisschen Geduld!</h2>
+  <p>Dieses Geschenk spricht erst am <b>{{ de_date(locked) }}</b>{% if days_left is defined %} – {% if days_left == 1 %}noch 1 Tag{% else %}noch {{ days_left }} Tage{% endif %}{% endif %}.</p>
+{% elif not tag %}
   <h1>🤔</h1><p>Diesen Sticker kenne ich nicht.</p>
 {% elif not tag.sound_id %}
   <h1>🎁</h1><p>Hier ist noch nichts hinterlegt.</p>

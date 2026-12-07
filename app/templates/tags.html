@@ -3,6 +3,8 @@
 <div id="err" class="notice err" hidden></div>
 <div class="row"><button class="primary" id="scan">📡 Sticker scannen &amp; zuordnen</button><a class="btn" href="/export.csv">⬇ CSV (NFC Tools)</a></div>
 <p id="scanmsg" class="muted"></p>
+<form method="post" action="/tags/freigabe-alle" class="card row" style="margin-bottom:1rem"><b style="flex:1 1 100%">🔒 Spielt erst ab (für alle Sticker setzen)</b>
+  <input type="date" name="date" style="flex:1"><button class="primary">Setzen</button><button name="clear" value="1" class="ghost">Entfernen</button></form>
 <div class="filters sticky"><input id="q" class="wide" type="search" placeholder="Suchen (Sound, Notiz, Token) …">
 <select id="fs"><option value="">Alle Sticker</option><option value="none">Ohne Sound</option><option value="some">Mit Sound</option></select></div>
 <div class="grid" id="list">
@@ -16,6 +18,7 @@
     {% for s in sounds %}<option value="{{ s.id }}" {% if s.id==t.sound_id %}selected{% endif %}>{{ s.label }}</option>{% endfor %}</select>
   <div class="filters" style="margin-top:.5rem"><input class="recipient" data-token="{{ t.token }}" value="{{ t.recipient }}" placeholder="Für wen" aria-label="Für wen">
   <input class="gift" data-token="{{ t.token }}" value="{{ t.gift }}" placeholder="Welches Geschenk" aria-label="Geschenk">
+  <input class="unlock" type="date" data-token="{{ t.token }}" value="{{ t.unlock_date or '' }}" title="Spielt erst ab diesem Datum" aria-label="Spielt erst ab">
   <input class="note wide" data-token="{{ t.token }}" value="{{ t.note }}" placeholder="Notiz" aria-label="Notiz"></div>
   <div class="row" style="margin-top:.5rem">
     <a class="btn" href="/t/{{ t.token }}?admin=1">▶ Öffnen</a>
@@ -27,12 +30,12 @@
 <script>
 const $=id=>document.getElementById(id);
 const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
-async function assign(el,note){const c=el.closest('.tag'),tk=el.dataset.token,sel=c.querySelector('.sel'),nt=c.querySelector('.note'),rc=c.querySelector('.recipient'),gf=c.querySelector('.gift');const extra={note:nt.value,recipient:rc.value,gift:gf.value};
+async function assign(el,note){const c=el.closest('.tag'),tk=el.dataset.token,sel=c.querySelector('.sel'),nt=c.querySelector('.note'),rc=c.querySelector('.recipient'),gf=c.querySelector('.gift'),ul=c.querySelector('.unlock');const extra={note:nt.value,recipient:rc.value,gift:gf.value,unlock_date:ul.value};
   let r=await post('/api/tags/'+tk+'/sound',{sound_id:sel.value?+sel.value:null,...extra});
   if(r.status==409){const d=await r.json();if(confirm(d.fehler+'\nTrotzdem nochmal vergeben?'))r=await post('/api/tags/'+tk+'/sound',{sound_id:+sel.value,...extra,allow_duplicate:true});else return location.reload()}
   if(r.ok)location.reload()}
 document.querySelectorAll('.sel').forEach(e=>e.onchange=()=>assign(e));
-document.querySelectorAll('.note,.gift,.recipient').forEach(e=>e.onchange=()=>assign(e));
+document.querySelectorAll('.note,.gift,.recipient,.unlock').forEach(e=>e.onchange=()=>assign(e));
 document.querySelectorAll('.del').forEach(b=>b.onclick=()=>{if(confirm('Eintrag löschen?'))post('/api/tags/'+b.dataset.token+'/loeschen',{}).then(()=>location.reload())});
 function filt(){document.querySelectorAll('.tag').forEach(c=>{c.hidden=!((!$('q').value||c.dataset.text.includes($('q').value.toLowerCase()))&&($('fs').value==''||($('fs').value=='some')==(c.dataset.has=='1')))})}
 $('q').oninput=$('fs').onchange=filt;

@@ -75,3 +75,4 @@ Es gibt keine Anmeldung; der Server gehört nur ins Heimnetz (nicht per Portfrei
 
 - **Datensicherung** (Startseite → Datensicherung, `/sicherung`): ZIP-Export von Datenbank und Sounds, Import ersetzt alle Daten (vorher wird automatisch eine Kopie `data/sicherung-vor-import-*.zip` angelegt). Wichtig, weil die Token auf den Stickern fest sind.
 - **Geschenk-Notiz:** Pro Sticker „Für wen“ (Standard: Name aus dem Sound), „Geschenk“ und „Notiz“. Beim Schreiben kann je Sound ein Geschenk eingetragen werden; in der Sticker-Liste, Suche, CSV und Sticker-Prüfung sichtbar.
+- **Abspiel-Sperre:** Ein Sticker spielt erst ab einem Datum (z. B. 24.12.), davor sehen Beschenkte „Noch ein bisschen Geduld“ mit Resttagen. Datum pro Sticker (Tab „Sticker“), für alle auf einmal („Spielt erst ab“) oder als globaler Standard in den Einstellungen. Die Verwaltung (▶ Öffnen) ignoriert die Sperre.

@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 MIGRATIONS = [
     ("tags", "gift", "TEXT DEFAULT ''"),
     ("tags", "recipient", "TEXT DEFAULT ''"),
+    ("tags", "unlock_date", "TEXT"),  # Abspiel-Sperre: frühestens ab diesem Tag (YYYY-MM-DD)
 ]
 
 
@@ -56,7 +57,7 @@ def db():
         c.close()
 
 
-DEFAULTS = {"base_url": "", "output": "handy", "player": "auto"}
+DEFAULTS = {"base_url": "", "output": "handy", "player": "auto", "unlock_global": ""}
 
 
 def get_settings(c):

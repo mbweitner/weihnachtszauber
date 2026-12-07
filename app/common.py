@@ -1,6 +1,7 @@
 """Gemeinsame Helfer für main.py und die Funktions-Router (app/features/*)."""
 import re
 import secrets
+from datetime import date
 from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
@@ -85,3 +86,30 @@ def output_for(request, settings):
 
 
 templates.env.globals["tools"] = TOOLS
+
+
+def today():
+    return date.today()
+
+
+def de_date(iso):
+    try:
+        return date.fromisoformat(iso).strftime("%d.%m.%Y")
+    except (TypeError, ValueError):
+        return iso or ""
+
+
+def unlock_date(tag, settings):
+    """Frühester Abspieltag: eigenes Datum des Stickers, sonst globales Datum, sonst None."""
+    return (tag["unlock_date"] or settings.get("unlock_global") or None) if tag else None
+
+
+def is_locked(tag, settings):
+    d = unlock_date(tag, settings)
+    try:
+        return bool(d) and date.fromisoformat(d) > today()
+    except ValueError:
+        return False
+
+
+templates.env.globals["de_date"] = de_date
