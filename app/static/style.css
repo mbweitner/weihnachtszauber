@@ -100,3 +100,12 @@ code{background:var(--surface-2);padding:.1rem .3rem;border-radius:4px}
 .ctl{display:flex;gap:var(--space-3);justify-content:center;margin-top:var(--space-4)}
 .ctl button{min-height:64px;min-width:120px;font-size:1.2rem;border-radius:var(--r-md)}
 .testbar{background:var(--accent-soft);color:var(--accent);text-align:center;padding:.3rem var(--space-3);font-weight:600;font-size:.9rem;border-bottom:1px solid var(--accent)}
+table.pack{width:100%;border-collapse:collapse}table.pack th,table.pack td{padding:.4rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.box{display:inline-block;width:18px;height:18px;border:2px solid var(--muted);border-radius:4px}
+@media (max-width:719px){table.pack th:nth-child(5),table.pack td:nth-child(5){display:none}}
+@media print{
+  header.top,nav.tabs,.noprint,.testbar,.srvbar,.selbar{display:none!important}
+  body{background:#fff;color:#000}main{max-width:none;padding:0}
+  .card{box-shadow:none;border:1px solid #999;break-inside:avoid}
+  .pagebreak{break-before:page}
+}
