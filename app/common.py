@@ -1,6 +1,5 @@
 """Gemeinsame Helfer für main.py und die Funktions-Router (app/features/*)."""
 import hashlib
-import os
 import re
 import secrets
 from datetime import date, datetime
@@ -29,14 +28,7 @@ def render(request, name, **ctx):
 
 def base_url(request, settings):
     b = (settings.get("base_url") or "").strip().rstrip("/")
-    if b:
-        return b
-    cur = str(request.base_url).rstrip("/")
-    # Aufruf über localhost (z. B. die Android-App selbst): Sticker brauchen die Netzwerk-Adresse, nicht 127.0.0.1
-    if request.url.hostname in ("localhost", "127.0.0.1", "::1"):
-        from .main import lan_address
-        return lan_address()
-    return cur
+    return b or str(request.base_url).rstrip("/")
 
 
 def tag_url(request, settings, token):
@@ -95,18 +87,12 @@ templates.env.globals["status"] = status
 templates.env.globals["KIND_TITLE"] = KIND_TITLE
 
 
-ANDROID = os.environ.get("WZ_ANDROID") == "1"  # läuft in der Android-App: kein mpv/ffplay, Ton immer im Handy
-
-
 def output_for(request, settings):
-    if ANDROID:
-        return "handy"
     dev = request.cookies.get("wz_ausgabe")
     return dev if dev in ("handy", "server") else settings["output"]
 
 
 templates.env.globals["tools"] = TOOLS
-templates.env.globals["android"] = ANDROID
 
 
 def today():
