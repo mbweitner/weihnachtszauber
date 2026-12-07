@@ -71,7 +71,9 @@ def home(request: Request):
         n = {"sounds": c.execute("SELECT COUNT(*) FROM sounds").fetchone()[0],
              "tags": c.execute("SELECT COUNT(*) FROM tags").fetchone()[0],
              "offen": c.execute("SELECT COUNT(*) FROM tags WHERE sound_id IS NULL").fetchone()[0]}
-    return render(request, "home.html", n=n)
+        from .features.pruefen import problems
+        warn = problems(c)["count"]
+    return render(request, "home.html", n=n, warn=warn)
 
 
 @app.get("/neu")
@@ -150,7 +152,9 @@ def tags_page(request: Request):
         tags = tag_rows(c)
         sounds = sounds_sorted(c)
     urls = {t["token"]: tag_url(request, s, t["token"]) for t in tags}
-    return render(request, "tags.html", tags=tags, sounds=sounds, urls=urls)
+    from collections import Counter
+    dups = {k for k, v in Counter(t["sound_id"] for t in tags if t["sound_id"]).items() if v > 1}
+    return render(request, "tags.html", tags=tags, sounds=sounds, urls=urls, dups=dups)
 
 
 @app.get("/statistik", response_class=HTMLResponse)

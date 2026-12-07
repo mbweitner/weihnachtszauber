@@ -5,6 +5,7 @@
   <div class="card kpi"><b>{{ n.tags }}</b><small>Sticker</small></div>
   <div class="card kpi"><b>{{ n.offen }}</b><small>ohne Sound</small></div>
 </div>
+{% if warn %}<a class="notice err" href="/pruefen" style="display:block;text-decoration:none;color:inherit">⚠ {{ warn }} Hinweis{{ 'e' if warn != 1 }} bei der Prüfung – ansehen</a>{% endif %}
 <p><a class="btn primary big" href="/sounds">1. Sounds auswählen</a></p>
 <p><a class="btn big" href="/schreiben">2. Auf Sticker schreiben</a></p>
 {% if tools %}<h2>Werkzeuge</h2><div class="grid">{% for url,icon,title,text in tools %}<a class="card" href="{{ url }}" style="text-decoration:none;color:inherit"><b>{{ icon }} {{ title }}</b><br><small class="muted">{{ text }}</small></a>{% endfor %}</div>{% endif %}

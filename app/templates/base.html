@@ -8,13 +8,13 @@
 </head><body>
 {% if not bare %}
 <header class="top"><a href="/">🎄 Weihnachtszauber</a><span><a href="/verbinden" aria-label="Verbinden (QR-Code)" style="display:inline-flex">📶</a><a href="/einstellungen" aria-label="Einstellungen" style="display:inline-flex">⚙</a></span></header>
-{% set p = request.url.path %}
+{% set _path = request.url.path %}
 <nav class="tabs" aria-label="Hauptmenü">
-  <a href="/sounds" class="{{ 'on' if p.startswith('/sounds') }}"><b>🎙</b>Sounds</a>
-  <a href="/schreiben" class="{{ 'on' if p.startswith('/schreiben') }}"><b>📲</b>Schreiben</a>
-  <a href="/tags" class="{{ 'on' if p.startswith('/tags') }}"><b>🏷</b>Sticker</a>
-  <a href="/pdf" class="{{ 'on' if p.startswith('/pdf') }}"><b>🖨</b>PDF</a>
-  <a href="/statistik" class="{{ 'on' if p.startswith('/statistik') }}"><b>📊</b>Statistik</a>
+  <a href="/sounds" class="{{ 'on' if _path.startswith('/sounds') }}"><b>🎙</b>Sounds</a>
+  <a href="/schreiben" class="{{ 'on' if _path.startswith('/schreiben') }}"><b>📲</b>Schreiben</a>
+  <a href="/tags" class="{{ 'on' if _path.startswith('/tags') }}"><b>🏷</b>Sticker</a>
+  <a href="/pdf" class="{{ 'on' if _path.startswith('/pdf') }}"><b>🖨</b>PDF</a>
+  <a href="/statistik" class="{{ 'on' if _path.startswith('/statistik') }}"><b>📊</b>Statistik</a>
 </nav>
 {% endif %}
 {% if not bare %}<div class="srvbar" id="srvbar" hidden role="status"><span>🔊 Läuft am PC</span><button id="srvpause">⏸ Pause</button><button id="srvstop">⏹ Stopp</button></div>{% endif %}
