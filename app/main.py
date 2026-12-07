@@ -15,7 +15,7 @@ from . import db as database
 from . import player
 from .pdf import NameStyle, list_fonts, make_pdf, make_preview
 from .db import AUDIO_DIR, db
-from .common import (base_url, greeting_for, log_scan, is_locked, test_mode, today, unlock_date, import_audio, new_token, output_for, register_tool, render, sounds_sorted, status, tag_rows,
+from .common import (base_url, greeting_for, server_muted, log_scan, is_locked, test_mode, today, unlock_date, import_audio, new_token, output_for, register_tool, render, sounds_sorted, status, tag_rows,
                      tag_url, templates)
 from .naming import KIND_TITLE, sort_key
 
@@ -194,13 +194,16 @@ def settings_page(request: Request, ok: str = ""):
 
 @app.post("/einstellungen")
 def settings_save(base_url: str = Form(""), output: str = Form("handy"), player_cmd: str = Form("auto"),
-                  device: str = Form(""), unlock_global: str = Form(""), greet_first: str = Form("")):
+                  device: str = Form(""), unlock_global: str = Form(""), greet_first: str = Form(""),
+                  quiet_from: str = Form(""), quiet_to: str = Form("")):
     with db() as c:
         database.set_setting(c, "base_url", base_url.strip().rstrip("/"))
         database.set_setting(c, "output", output if output in ("handy", "server") else "handy")
         database.set_setting(c, "player", player_cmd.strip() or "auto")
         database.set_setting(c, "unlock_global", unlock_global.strip())
         database.set_setting(c, "greet_first", "1" if greet_first else "")
+        database.set_setting(c, "quiet_from", quiet_from.strip())
+        database.set_setting(c, "quiet_to", quiet_to.strip())
     r = RedirectResponse("/einstellungen?ok=1", status_code=303)
     if device in ("handy", "server"):
         r.set_cookie("wz_ausgabe", device, max_age=3600 * 24 * 365)
@@ -236,13 +239,16 @@ def play_page(request: Request, token: str, admin: str = ""):
             g = greeting_for(c, {"kind": t["sound_kind"], "name": t["sound_name"]})
             if g:
                 queue.insert(0, g["id"]); files.insert(0, g["filename"])
+        muted = False
+        if out == "server" and server_muted(s) and not admin:  # Stumm-Schalter / Ruhezeit
+            out, muted = "handy", True
         if t["sound_id"] and out == "server" and not admin:
             if player.play([AUDIO_DIR / f for f in files], s["player"]):
                 if not test_mode(s):
                     c.execute("INSERT INTO plays(token,sound_id,via) VALUES(?,?,?)", (token, t["sound_id"], "server"))
             else:
                 out = "handy"
-    return render(request, "play.html", tag=t, token=token, out=out, admin=bool(admin), sounds=sounds, queue=queue)
+    return render(request, "play.html", tag=t, token=token, out=out, admin=bool(admin), sounds=sounds, queue=queue, muted=muted)
 
 
 @app.post("/t/{token}/gespielt")
@@ -268,6 +274,8 @@ def server_play(token: str):
         if is_locked(t, database.get_settings(c)):
             raise HTTPException(403, "Noch gesperrt")
         st = database.get_settings(c)
+        if server_muted(st):
+            return {"ok": False, "fehler": "Der Lautsprecher am PC ist stumm."}
         ok = player.play(AUDIO_DIR / t["filename"], st["player"])
         if ok and not test_mode(st):
             c.execute("INSERT INTO plays(token,sound_id,via) VALUES(?,?,?)", (token, t["sound_id"], "server"))

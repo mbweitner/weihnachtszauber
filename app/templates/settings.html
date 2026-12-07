@@ -11,6 +11,9 @@
   <select name="device"><option value="">wie global</option><option value="handy" {% if device=='handy' %}selected{% endif %}>Handy</option><option value="server" {% if device=='server' %}selected{% endif %}>PC</option></select>
   <label>Abspielbefehl am PC (auto = mpv oder ffplay)</label>
   <input name="player_cmd" value="{{ settings.player }}">
+  <label>Ruhezeit: Lautsprecher am PC automatisch stumm (leer = aus)</label>
+  <div class="row"><input type="time" name="quiet_from" value="{{ settings.quiet_from }}" style="flex:1" aria-label="von"> <span>bis</span> <input type="time" name="quiet_to" value="{{ settings.quiet_to }}" style="flex:1" aria-label="bis"></div>
+  <small class="muted">Stumm = Scans spielen nichts am PC; die Seite bietet den Ton stattdessen auf dem Handy an. Schnell umschalten mit dem 🔊/🔇 oben rechts.</small>
   <label class="check"><input type="checkbox" name="greet_first" {{ 'checked' if settings.greet_first=='1' }}> <span>Beim ersten Abspielen zuerst die Begrüßung (zum selben Namen), dann den Zettel</span></label>
   <label>Abspiel-Sperre: Sticker spielen erst ab diesem Datum (für alle ohne eigenes Datum)</label>
   <input type="date" name="unlock_global" value="{{ settings.unlock_global }}">

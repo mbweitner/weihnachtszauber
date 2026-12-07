@@ -2,7 +2,7 @@
 import hashlib
 import re
 import secrets
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
@@ -146,3 +146,27 @@ def log_scan(c, request, token, outcome, settings):
     if test_mode(settings):
         return
     c.execute("INSERT INTO scans(token,outcome,ua) VALUES(?,?,?)", (token, outcome, (request.headers.get("user-agent") or "")[:200]))
+
+
+def _minutes(hhmm):
+    try:
+        h, m = hhmm.split(":")
+        return int(h) * 60 + int(m)
+    except (ValueError, AttributeError):
+        return None
+
+
+def in_quiet_hours(settings, now=None):
+    a, b = _minutes(settings.get("quiet_from")), _minutes(settings.get("quiet_to"))
+    if a is None or b is None or a == b:
+        return False
+    n = (now or datetime.now()); n = n.hour * 60 + n.minute
+    return a <= n < b if a < b else (n >= a or n < b)  # Ruhezeit darf über Mitternacht gehen (22:00–07:00)
+
+
+def server_muted(settings, now=None):
+    """Lautsprecher am PC stumm: per Schalter oder in der eingestellten Ruhezeit."""
+    return settings.get("server_mute") == "1" or in_quiet_hours(settings, now)
+
+
+templates.env.globals["server_muted"] = server_muted

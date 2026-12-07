@@ -7,7 +7,7 @@
 <script src="/static/app.js"></script>
 </head><body>
 {% if not bare %}
-<header class="top"><a href="/">🎄 Weihnachtszauber</a><span><a href="/verbinden" aria-label="Verbinden (QR-Code)" style="display:inline-flex">📶</a><a href="/einstellungen" aria-label="Einstellungen" style="display:inline-flex">⚙</a></span></header>
+<header class="top"><a href="/">🎄 Weihnachtszauber</a><span style="display:flex;align-items:center"><form method="post" action="/stumm" style="margin:0"><button class="ghost" title="Lautsprecher am PC stumm/laut" aria-label="Lautsprecher am PC stumm schalten" style="background:transparent;border:0;color:inherit;font-size:1.3rem;min-width:44px">{{ '🔇' if settings and server_muted(settings) else '🔊' }}</button></form><a href="/verbinden" aria-label="Verbinden (QR-Code)" style="display:inline-flex">📶</a><a href="/einstellungen" aria-label="Einstellungen" style="display:inline-flex">⚙</a></span></header>
 {% set _path = request.url.path %}
 <nav class="tabs" aria-label="Hauptmenü">
   <a href="/sounds" class="{{ 'on' if _path.startswith('/sounds') }}"><b>🎙</b>Sounds</a>

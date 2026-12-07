@@ -22,6 +22,7 @@
     setInterval(async()=>upd((await (await fetch('/api/player')).json()).status),1500);
     </script>
   {% else %}
+    {% if muted %}<p class="muted">🔇 Der Lautsprecher am PC ist stumm – der Ton läuft hier auf dem Handy.</p>{% endif %}
     <audio id="a" src="/audio/{{ queue[0] if queue else tag.sound_id }}" preload="auto"></audio>
     <button class="playbtn" id="b">▶ Abspielen</button>
     <div class="ctl"><button id="pause" disabled>⏸ Pause</button><button id="stop" disabled>⏹ Stopp</button></div>
