@@ -1,33 +1,43 @@
 {% extends "base.html" %}{% block title %}Sticker{% endblock %}{% block body %}
 <h1>Sticker</h1>
-<button class="big alt" id="scan">📡 Sticker scannen &amp; zuordnen</button>
+<div id="err" class="notice err" hidden></div>
+<div class="row"><button class="primary" id="scan">📡 Sticker scannen &amp; zuordnen</button><a class="btn" href="/export.csv">⬇ CSV (NFC Tools)</a></div>
 <p id="scanmsg" class="muted"></p>
-<form method="post" action="/tags/auto-zuordnen" class="row">
-  <b>Alle ohne Sound automatisch belegen:</b>
-  <select name="mode">{% for k,t in modes.items() %}<option value="{{ k }}" {% if k==settings.mode %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
-  <button>Belegen</button>
-</form>
-<p><a href="/export.csv">⬇ CSV für NFC Tools (Token + URL)</a></p>
-<table>
-<tr><th>Token</th><th>Sound / Notiz</th><th>Status</th><th></th></tr>
-{% for t in tags %}<tr id="{{ t.token }}">
-<td><a href="/t/{{ t.token }}?admin=1">{{ t.token }}</a>{% if t.locked %} 🔒{% endif %}</td>
-<td><form method="post" action="/tags/{{ t.token }}/zuordnen">
- <select name="sound_id" onchange="this.form.submit()"><option value="">– kein Sound –</option>
- {% for s in sounds %}<option value="{{ s.id }}" {% if s.id==t.sound_id %}selected{% endif %}>{{ s.label }}</option>{% endfor %}</select>
- <input name="note" value="{{ t.note }}" placeholder="Notiz" onchange="this.form.submit()"></form></td>
-<td>{{ status(t) }}<br><small class="muted">{{ t.plays }}×</small></td>
-<td><a href="/t/{{ t.token }}?admin=1">▶</a>
-<form method="post" action="/tags/{{ t.token }}/reset"><button title="Statistik zurücksetzen">↺</button></form>
-<button class="danger" onclick="if(confirm('Eintrag löschen?'))fetch('/api/tags/{{ t.token }}/loeschen',{method:'POST'}).then(()=>location.reload())">✕</button></td></tr>
-{% else %}<tr><td>Noch keine Sticker.</td></tr>{% endfor %}
-</table>
+<div class="filters sticky"><input id="q" class="wide" type="search" placeholder="Suchen (Sound, Notiz, Token) …">
+<select id="fs"><option value="">Alle Sticker</option><option value="none">Ohne Sound</option><option value="some">Mit Sound</option></select></div>
+<div class="grid" id="list">
+{% for t in tags %}
+<div class="card tag" data-has="{{ 1 if t.sound_id else 0 }}" data-text="{{ ((t.sound_label or '') ~ ' ' ~ t.note ~ ' ' ~ t.token)|lower }}">
+  <div class="row"><b style="flex:1">{{ t.sound_label or 'Kein Sound' }}</b>
+    <span class="badge {{ 'ok' if t.plays else ('bad' if not t.sound_id else '') }}">{{ status(t) }}</span></div>
+  <div class="tok muted"><a href="/t/{{ t.token }}?admin=1">{{ t.token }}</a>{% if t.locked %} 🔒{% endif %} · {{ t.plays }}× gespielt</div>
+  <select class="sel" data-token="{{ t.token }}" aria-label="Sound zuordnen"><option value="">– kein Sound –</option>
+    {% for s in sounds %}<option value="{{ s.id }}" {% if s.id==t.sound_id %}selected{% endif %}>{{ s.label }}</option>{% endfor %}</select>
+  <input class="note" data-token="{{ t.token }}" value="{{ t.note }}" placeholder="Notiz (z. B. Geschenk für …)" style="margin-top:.5rem">
+  <div class="row" style="margin-top:.5rem">
+    <a class="btn" href="/t/{{ t.token }}?admin=1">▶ Öffnen</a>
+    <form method="post" action="/tags/{{ t.token }}/reset"><button class="ghost" title="Wiedergaben zurücksetzen">↺</button></form>
+    <button class="danger del" data-token="{{ t.token }}">Löschen</button></div>
+</div>
+{% else %}<div class="notice">Noch keine Sticker.</div>{% endfor %}
+</div>
 <script>
-document.getElementById('scan').onclick=async()=>{
-  const m=document.getElementById('scanmsg');
-  if(!('NDEFReader' in window)){m.textContent='Web NFC nicht verfügbar (Android/Chrome/https nötig). Alternative: Sticker mit dem iPhone antippen, die Seite bietet dann die Zuordnung an.';return}
+const $=id=>document.getElementById(id);
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+async function assign(el,note){const c=el.closest('.tag'),tk=el.dataset.token,sel=c.querySelector('.sel'),nt=c.querySelector('.note');
+  let r=await post('/api/tags/'+tk+'/sound',{sound_id:sel.value?+sel.value:null,note:nt.value});
+  if(r.status==409){const d=await r.json();if(confirm(d.fehler+'\nTrotzdem nochmal vergeben?'))r=await post('/api/tags/'+tk+'/sound',{sound_id:+sel.value,note:nt.value,allow_duplicate:true});else return location.reload()}
+  if(r.ok)location.reload()}
+document.querySelectorAll('.sel').forEach(e=>e.onchange=()=>assign(e));
+document.querySelectorAll('.note').forEach(e=>e.onchange=()=>assign(e));
+document.querySelectorAll('.del').forEach(b=>b.onclick=()=>{if(confirm('Eintrag löschen?'))post('/api/tags/'+b.dataset.token+'/loeschen',{}).then(()=>location.reload())});
+function filt(){document.querySelectorAll('.tag').forEach(c=>{c.hidden=!((!$('q').value||c.dataset.text.includes($('q').value.toLowerCase()))&&($('fs').value==''||($('fs').value=='some')==(c.dataset.has=='1')))})}
+$('q').oninput=$('fs').onchange=filt;
+if(new URLSearchParams(location.search).get('doppelt')){$('err').hidden=false;$('err').textContent='Sound schon vergeben.'}
+$('scan').onclick=async()=>{const m=$('scanmsg');
+  if(!('NDEFReader' in window)){m.textContent='Web NFC nicht verfügbar. Alternative: Sticker mit dem iPhone antippen, die Seite bietet die Zuordnung an.';return}
   try{const n=new NDEFReader();await n.scan();m.textContent='Sticker ans Handy halten …';
-   n.onreading=e=>{for(const r of e.message.records){if(r.recordType=='url'){const u=new TextDecoder().decode(r.data);const k=u.match(/\/t\/([\w]+)/);if(k){location='/t/'+k[1]+'?admin=1';return}}}m.textContent='Kein Weihnachtszauber-Sticker.'}
+   n.onreading=e=>{for(const r of e.message.records){const k=new TextDecoder().decode(r.data).match(/\/t\/([A-Za-z0-9]+)/);if(k){location='/t/'+k[1]+'?admin=1';return}}m.textContent='Kein Weihnachtszauber-Sticker.'}
   }catch(e){m.textContent='Fehler: '+e.message}};
 </script>
 {% endblock %}

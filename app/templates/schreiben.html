@@ -1,0 +1,87 @@
+{% extends "base.html" %}{% block title %}Schreiben{% endblock %}{% block body %}
+<h1>Auswahl auf Sticker schreiben</h1>
+<div id="setup">
+  <p class="muted">Die Sounds werden der Reihe nach je einem Sticker zugeordnet. Auswahl und Filter im Tab „Sounds“.</p>
+  <div id="nonfc" class="notice" hidden>Web NFC fehlt (Android + Chrome + https nötig). Du kannst Sticker nur anlegen und per CSV mit „NFC Tools“ beschreiben.</div>
+  <div class="card"><b id="n"></b>
+    <ol class="order" id="order" style="padding-left:1.2rem"></ol>
+    <p id="empty" class="notice" hidden>Nichts ausgewählt. <a href="/sounds">Zu den Sounds</a></p></div>
+  <label>Ablauf</label>
+  <select id="mode"><option value="neu">Neue Sticker schreiben</option><option value="alt">Bereits beschriebene Sticker neu zuordnen</option></select>
+  <label class="check"><input type="checkbox" id="dup"> Mehrfachvergabe erlauben (bereits vergebene Sounds nicht überspringen)</label>
+  <label class="check" id="lockrow"><input type="checkbox" id="lock"> Sticker danach <b>dauerhaft schreibschützen</b> (unumkehrbar!)</label>
+  <p><button class="primary big" id="go">Los</button></p>
+  <p><button class="big ghost" id="only">Nur anlegen (ohne Schreiben, für CSV)</button></p>
+</div>
+<div id="run" class="card stage" hidden>
+  <div class="progress"><i id="bar"></i></div>
+  <p id="of" class="muted"></p><div class="now" id="now"></div>
+  <div class="ring" id="ring"></div>
+  <p id="msg" aria-live="polite"></p>
+  <div class="row" style="justify-content:center"><button id="skip">Überspringen</button><button id="retry" hidden>Nochmal</button><button id="abort" class="danger">Abbrechen</button></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let info={};
+if(!('NDEFReader' in window)){$('nonfc').hidden=false;$('go').disabled=true}
+$('mode').onchange=()=>$('lockrow').hidden=$('mode').value=='alt';
+async function load(){
+  const all=await (await fetch('/api/sounds')).json(); info={}; all.forEach(s=>info[s.id]=s);
+  Sel.set(Sel.get().filter(id=>info[id])); render()}
+function render(){
+  const sel=Sel.get(); $('n').textContent=sel.length+' Sound'+(sel.length==1?'':'s')+' in Reihenfolge'; $('empty').hidden=sel.length>0;
+  $('order').innerHTML=sel.map((id,i)=>`<li><span>${esc(info[id].label)} ${info[id].used?`<span class="badge warn">${info[id].used}× vergeben</span>`:''}</span>
+    <button data-i="${i}" data-d="-1" aria-label="nach oben">↑</button><button data-i="${i}" data-d="1" aria-label="nach unten">↓</button><button data-i="${i}" data-d="x" aria-label="entfernen">✕</button></li>`).join('');
+  $('go').disabled=!sel.length||!('NDEFReader' in window);$('only').disabled=!sel.length}
+$('order').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=Sel.get(),i=+b.dataset.i;
+  if(b.dataset.d=='x')a.splice(i,1);else{const j=i+ +b.dataset.d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]]}Sel.set(a);render()};
+let abortCtl=null,choice=null;
+const wait=()=>new Promise(r=>choice=r);
+$('skip').onclick=()=>{choice&&choice('skip');abortCtl&&abortCtl.abort()};
+$('retry').onclick=()=>choice&&choice('retry');
+$('abort').onclick=()=>{choice&&choice('abort');abortCtl&&abortCtl.abort()};
+function scanOnce(signal){return new Promise((res,rej)=>{const n=new NDEFReader();
+  signal.addEventListener('abort',()=>rej(new Error('abgebrochen')));
+  n.scan({signal}).then(()=>{n.onreading=e=>{for(const r of e.message.records){const t=new TextDecoder().decode(r.data);const m=t.match(/\/t\/([A-Za-z0-9]+)/);if(m)return res(m[1])}}}).catch(rej)})}
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+async function run(kind){
+  const items=Sel.get().slice(), dup=$('dup').checked, lock=$('lock').checked&&$('mode').value=='neu';
+  if(lock&&kind=='write'&&!confirm('Sticker wirklich DAUERHAFT schreibschützen? Das ist nie wieder rückgängig zu machen.'))return;
+  $('setup').hidden=true;$('run').hidden=false;let done=0,skipped=0;
+  for(let i=0;i<items.length;i++){
+    const s=info[items[i]];$('of').textContent='Sticker '+(i+1)+' von '+items.length;$('bar').style.width=(i/items.length*100)+'%';$('now').textContent=s.label;
+    $('retry').hidden=true;$('ring').hidden=kind=='only';
+    for(;;){
+      abortCtl=new AbortController();choice=null;let err=null;
+      try{
+        if(kind=='only'){const r=await post('/api/tags',{sound_id:s.id,allow_duplicate:dup});if(r.status==409){skipped++;$('msg').textContent='Übersprungen (schon vergeben).';break}
+          if(!r.ok)throw new Error((await r.json()).fehler);done++;Sel.set(Sel.get().filter(x=>x!=s.id));break}
+        if($('mode').value=='alt'){
+          $('msg').textContent='Sticker ans Handy halten …';
+          const tk=await scanOnce(abortCtl.signal);
+          const r=await post('/api/tags/'+tk+'/sound',{sound_id:s.id,allow_duplicate:dup});const d=await r.json();
+          if(r.status==409){skipped++;$('msg').textContent=d.fehler+' Übersprungen.';break}
+          if(!r.ok)throw new Error(d.fehler);done++;Sel.set(Sel.get().filter(x=>x!=s.id));break}
+        const r=await post('/api/tags',{sound_id:s.id,allow_duplicate:dup});const d=await r.json();
+        if(r.status==409){skipped++;$('msg').textContent=d.fehler+' Übersprungen (Mehrfachvergabe nicht freigegeben).';break}
+        if(!r.ok)throw new Error(d.fehler);
+        $('msg').textContent='Sticker ans Handy halten …';
+        try{const n=new NDEFReader();await n.write({records:[{recordType:'url',data:d.url}]},{signal:abortCtl.signal});if(lock)await n.makeReadOnly();
+          await post('/api/tags/'+d.token+'/geschrieben',{gesperrt:lock});}
+        catch(e){await post('/api/tags/'+d.token+'/loeschen');throw e}
+        done++;Sel.set(Sel.get().filter(x=>x!=s.id));$('msg').textContent='✅ Geschrieben';break;
+      }catch(e){err=e}
+      const c=choice; if(c=='abort'){return finish(done,skipped,i)} if(c=='skip'){skipped++;break}
+      $('msg').textContent='Fehler: '+err.message;$('retry').hidden=false;const w=await wait();
+      if(w=='abort')return finish(done,skipped,i); if(w=='skip'){skipped++;break}
+    }
+    await new Promise(r=>setTimeout(r,kind=='only'?0:700));
+  }
+  finish(done,skipped,items.length)}
+function finish(done,skipped,pos){
+  $('bar').style.width='100%';$('ring').hidden=true;$('of').textContent='Fertig';$('now').textContent=done+' zugeordnet, '+skipped+' übersprungen';
+  $('msg').innerHTML='<a class="btn primary big" href="/tags">Zu den Stickern</a>';$('skip').hidden=$('retry').hidden=$('abort').hidden=true}
+$('go').onclick=()=>run('write');$('only').onclick=()=>run('only');
+load();
+</script>
+{% endblock %}

@@ -1,9 +1,11 @@
 {% extends "base.html" %}{% block body %}
-<h1>🎄 Weihnachtszauber</h1>
-<p class="muted">{{ n.sounds }} Sounds · {{ n.tags }} Sticker · {{ n.offen }} ohne Sound</p>
-<a class="big" href="/neu">📲 Sticker beschreiben</a>
-<a class="big alt" href="/tags">🏷 Sticker &amp; Zuordnung</a>
-<a class="big alt" href="/sounds">🎙 Sounds importieren</a>
-<a class="big alt" href="/statistik">📊 Statistik</a>
-{% if not n.sounds %}<p class="hint">Noch keine Sounds vorhanden – zuerst unter „Sounds“ die MP3-Dateien importieren.</p>{% endif %}
+<h1>Übersicht</h1>
+<div class="kpis">
+  <div class="card kpi"><b>{{ n.sounds }}</b><small>Sounds</small></div>
+  <div class="card kpi"><b>{{ n.tags }}</b><small>Sticker</small></div>
+  <div class="card kpi"><b>{{ n.offen }}</b><small>ohne Sound</small></div>
+</div>
+<p><a class="btn primary big" href="/sounds">1. Sounds auswählen</a></p>
+<p><a class="btn big" href="/schreiben">2. Auf Sticker schreiben</a></p>
+{% if not n.sounds %}<div class="notice">Noch keine Sounds – öffne „Sounds“ und importiere die MP3-Dateien.</div>{% endif %}
 {% endblock %}

@@ -30,13 +30,16 @@ def test_parse():
 
 
 def test_flow(client):
-    assert upload(client, ["Lian_zettel_1.mp3", "Lian_zettel_2.mp3", "begruessung.mp3"]).status_code == 303
+    upload(client, ["Lian_zettel_1.mp3", "Lian_zettel_2.mp3", "begruessung.mp3"])
     assert "Lian – Zettel 01" in client.get("/sounds").text
-    r = client.post("/api/tags", json={"auto": {"mode": "reihe", "name": "Lian"}, "note": "x"}).json()
+    ids = {s["label"]: s["id"] for s in client.get("/api/sounds").json()}
+    a = ids["Lian – Zettel 01"]
+    r = client.post("/api/tags", json={"sound_id": a, "note": "x"}).json()
     assert r["label"] == "Lian – Zettel 01" and "/t/" + r["token"] in r["url"]
-    r2 = client.post("/api/tags", json={"auto": {"mode": "einmalig", "name": "Lian"}}).json()
-    assert r2["label"] == "Lian – Zettel 02"
-    assert client.post("/api/tags", json={"auto": {"mode": "einmalig", "name": "Lian"}}).status_code == 409
+    # Doppelvergabe nur mit Freigabe
+    dup = client.post("/api/tags", json={"sound_id": a})
+    assert dup.status_code == 409 and dup.json()["doppelt"]
+    assert client.post("/api/tags", json={"sound_id": a, "allow_duplicate": True}).status_code == 200
     client.post(f"/api/tags/{r['token']}/geschrieben", json={"gesperrt": False})
     page = client.get(f"/t/{r['token']}")
     assert "Abspielen" in page.text and "/audio/" in page.text
@@ -45,8 +48,23 @@ def test_flow(client):
     assert client.get("/audio/1").status_code == 200
     csv = client.get("/export.csv").text
     assert r["token"] in csv and "Zettel 01" in csv
-    assert client.get("/statistik").status_code == 200
+    st = client.get("/statistik").text
+    assert "Lian" in st and "2×" in st
     assert "kenne ich nicht" in client.get("/t/unbekannt").text
+    assert client.get("/neu", follow_redirects=False).status_code == 303
+    for p in ("/", "/schreiben", "/einstellungen"):
+        assert client.get(p).status_code == 200
+
+
+def test_reassign(client):
+    upload(client, ["Lea_zettel_1.mp3", "Lea_zettel_2.mp3"])
+    ids = [s["id"] for s in client.get("/api/sounds").json()]
+    t1 = client.post("/api/tags", json={"sound_id": ids[0]}).json()["token"]
+    t2 = client.post("/api/tags", json={}).json()["token"]
+    assert client.post(f"/api/tags/{t2}/sound", json={"sound_id": ids[0]}).status_code == 409
+    assert client.post(f"/api/tags/{t2}/sound", json={"sound_id": ids[1]}).json()["label"] == "Lea – Zettel 02"
+    # eigenen Sound erneut setzen ist erlaubt
+    assert client.post(f"/api/tags/{t1}/sound", json={"sound_id": ids[0], "note": "n"}).status_code == 200
 
 
 def test_unassigned_and_server(client):

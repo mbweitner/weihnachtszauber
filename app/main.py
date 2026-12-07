@@ -11,7 +11,6 @@ from fastapi.templating import Jinja2Templates
 
 from . import db as database
 from . import player
-from .assign import MODES, pick_sound
 from .db import AUDIO_DIR, db
 from .naming import KIND_TITLE, make_label, parse_filename, sort_key
 
@@ -30,7 +29,6 @@ def _startup():
 def render(request, name, **ctx):
     with db() as c:
         ctx["settings"] = database.get_settings(c)
-    ctx["modes"] = MODES
     return templates.TemplateResponse(request, name, ctx)
 
 
@@ -104,20 +102,31 @@ def home(request: Request):
     return render(request, "home.html", n=n)
 
 
-@app.get("/neu", response_class=HTMLResponse)
-def neu(request: Request):
+@app.get("/neu")
+def neu():
+    return RedirectResponse("/schreiben", status_code=303)
+
+
+@app.get("/schreiben", response_class=HTMLResponse)
+def schreiben(request: Request):
+    return render(request, "schreiben.html")
+
+
+@app.get("/api/sounds")
+def api_sounds():
     with db() as c:
-        sounds = sounds_sorted(c)
-        names = sorted({s["name"] for s in sounds if s["name"]})
-        used = {r[0] for r in c.execute("SELECT sound_id FROM tags WHERE sound_id IS NOT NULL")}
-    return render(request, "neu.html", sounds=sounds, names=names, used=used)
+        rows = c.execute("""SELECT s.id,s.label,s.kind,s.name,s.number,s.filename,
+            (SELECT COUNT(*) FROM tags t WHERE t.sound_id=s.id) AS used FROM sounds s""").fetchall()
+    return [dict(r) for r in sorted(rows, key=sort_key)]
 
 
 @app.get("/sounds", response_class=HTMLResponse)
 def sounds_page(request: Request, msg: str = ""):
     with db() as c:
         rows = c.execute("""SELECT s.*, (SELECT COUNT(*) FROM tags t WHERE t.sound_id=s.id) AS used FROM sounds s""").fetchall()
-    return render(request, "sounds.html", sounds=sorted(rows, key=sort_key), msg=msg)
+    rows = sorted(rows, key=sort_key)
+    names = sorted({r["name"] for r in rows if r["name"]})
+    return render(request, "sounds.html", sounds=rows, names=names, msg=msg)
 
 
 @app.post("/sounds/import")
@@ -176,14 +185,26 @@ def tags_page(request: Request):
 def stats(request: Request):
     with db() as c:
         tags = tag_rows(c)
-        top = c.execute("""SELECT s.label, COUNT(*) n FROM plays p JOIN sounds s ON s.id=p.sound_id
-                           GROUP BY s.id ORDER BY n DESC LIMIT 10""").fetchall()
+        sounds = c.execute("""SELECT s.*, (SELECT COUNT(*) FROM tags t WHERE t.sound_id=s.id) AS used FROM sounds s""").fetchall()
         total = c.execute("SELECT COUNT(*) FROM plays").fetchone()[0]
-        unused = c.execute("""SELECT label FROM sounds WHERE id NOT IN (SELECT sound_id FROM tags WHERE sound_id IS NOT NULL)""").fetchall()
     counts = {}
     for t in tags:
         counts[status(t)] = counts.get(status(t), 0) + 1
-    return render(request, "stats.html", counts=counts, top=top, total=total, unused=unused, ntags=len(tags))
+    names = {}
+    for sd in sounds:
+        n = names.setdefault(sd["name"] or "(ohne Name)", {"sounds": 0, "belegt": 0, "tags": 0, "doppelt": 0})
+        n["sounds"] += 1
+        n["tags"] += sd["used"]
+        n["belegt"] += 1 if sd["used"] else 0
+        n["doppelt"] += 1 if sd["used"] > 1 else 0
+    nums = {}
+    for sd in sounds:
+        if sd["kind"] == "zettel" and sd["number"] is not None:
+            nums[sd["number"]] = nums.get(sd["number"], 0) + sd["used"]
+    max_sound = max([sd["used"] for sd in sounds] or [0])
+    return render(request, "stats.html", counts=counts, total=total, ntags=len(tags), names=dict(sorted(names.items())),
+                  sounds=sorted(sounds, key=sort_key), nums=dict(sorted(nums.items())), max_sound=max_sound,
+                  ohne_sound=sum(1 for t in tags if not t["sound_id"]))
 
 
 @app.get("/einstellungen", response_class=HTMLResponse)
@@ -193,12 +214,11 @@ def settings_page(request: Request, ok: str = ""):
 
 @app.post("/einstellungen")
 def settings_save(base_url: str = Form(""), output: str = Form("handy"), player_cmd: str = Form("auto"),
-                  mode: str = Form("verteilt"), device: str = Form("")):
+                  device: str = Form("")):
     with db() as c:
         database.set_setting(c, "base_url", base_url.strip().rstrip("/"))
         database.set_setting(c, "output", output if output in ("handy", "server") else "handy")
         database.set_setting(c, "player", player_cmd.strip() or "auto")
-        database.set_setting(c, "mode", mode if mode in MODES else "verteilt")
     r = RedirectResponse("/einstellungen?ok=1", status_code=303)
     if device in ("handy", "server"):
         r.set_cookie("wz_ausgabe", device, max_age=3600 * 24 * 365)
@@ -259,23 +279,50 @@ def test_sound(sid: int):
 
 
 # ---------- API: Sticker anlegen / schreiben / zuordnen ----------
+def _check_free(c, sid, allow, token=None):
+    """409, wenn der Sound schon (an einen anderen Sticker) vergeben ist und Mehrfachvergabe nicht freigegeben wurde."""
+    if not sid or allow:
+        return None
+    r = c.execute("SELECT COUNT(*) n FROM tags WHERE sound_id=? AND token IS NOT ?", (sid, token)).fetchone()
+    if r["n"]:
+        l = c.execute("SELECT label FROM sounds WHERE id=?", (sid,)).fetchone()
+        return JSONResponse({"fehler": f"„{l['label']}“ ist schon {r['n']}× vergeben.", "doppelt": True}, status_code=409)
+    return None
+
+
 @app.post("/api/tags")
 async def api_create_tag(request: Request):
-    """Legt einen Sticker an. JSON: {sound_id | auto: {mode,name,kind}, note}."""
+    """Legt einen Sticker an. JSON: {sound_id, note, allow_duplicate}."""
     body = await request.json()
     with db() as c:
         s = database.get_settings(c)
         sid = body.get("sound_id")
-        if not sid and body.get("auto") is not None:
-            a = body["auto"]
-            picked = pick_sound(c, a.get("mode") or s["mode"], a.get("name") or None, a.get("kind") or None)
-            if not picked:
-                return JSONResponse({"fehler": "Kein passender Sound mehr frei (Pool leer oder aufgebraucht)."}, status_code=409)
-            sid = picked["id"]
+        if sid and not c.execute("SELECT 1 FROM sounds WHERE id=?", (sid,)).fetchone():
+            return JSONResponse({"fehler": "Sound nicht gefunden"}, status_code=404)
+        err = _check_free(c, sid, body.get("allow_duplicate"))
+        if err:
+            return err
         token = new_token(c)
         c.execute("INSERT INTO tags(token,sound_id,note) VALUES(?,?,?)", (token, sid, body.get("note", "")))
         label = c.execute("SELECT label FROM sounds WHERE id=?", (sid,)).fetchone() if sid else None
     return {"token": token, "url": tag_url(request, s, token), "label": label["label"] if label else None}
+
+
+@app.post("/api/tags/{token}/sound")
+async def api_assign(token: str, request: Request):
+    """Ordnet einem bestehenden Sticker einen Sound zu. JSON: {sound_id|null, note?, allow_duplicate}."""
+    body = await request.json()
+    with db() as c:
+        t = c.execute("SELECT note FROM tags WHERE token=?", (token,)).fetchone()
+        if not t:
+            return JSONResponse({"fehler": "Unbekannter Sticker"}, status_code=404)
+        sid = body.get("sound_id")
+        err = _check_free(c, sid, body.get("allow_duplicate"), token)
+        if err:
+            return err
+        c.execute("UPDATE tags SET sound_id=?, note=? WHERE token=?", (sid, body.get("note", t["note"]), token))
+        l = c.execute("SELECT label FROM sounds WHERE id=?", (sid,)).fetchone() if sid else None
+    return {"ok": True, "label": l["label"] if l else None}
 
 
 @app.post("/api/tags/{token}/geschrieben")
@@ -295,9 +342,12 @@ def api_delete(token: str):
 
 
 @app.post("/tags/{token}/zuordnen")
-def assign(token: str, sound_id: str = Form(""), note: str = Form(""), next: str = Form("/tags")):
+def assign(token: str, sound_id: str = Form(""), note: str = Form(""), next: str = Form("/tags"), allow_duplicate: str = Form("")):
     with db() as c:
-        c.execute("UPDATE tags SET sound_id=?, note=? WHERE token=?", (int(sound_id) if sound_id else None, note, token))
+        sid = int(sound_id) if sound_id else None
+        if _check_free(c, sid, allow_duplicate, token):
+            return RedirectResponse(f"{next}{'&' if '?' in next else '?'}doppelt=1", status_code=303)
+        c.execute("UPDATE tags SET sound_id=?, note=? WHERE token=?", (sid, note, token))
     return RedirectResponse(next if next.startswith("/") else "/tags", status_code=303)
 
 
@@ -306,20 +356,6 @@ def reset_plays(token: str):
     with db() as c:
         c.execute("DELETE FROM plays WHERE token=?", (token,))
     return RedirectResponse("/tags", status_code=303)
-
-
-@app.post("/tags/auto-zuordnen")
-def auto_assign(mode: str = Form("verteilt"), name: str = Form(""), kind: str = Form("")):
-    """Alle Sticker ohne Sound automatisch belegen."""
-    n = 0
-    with db() as c:
-        for t in c.execute("SELECT token FROM tags WHERE sound_id IS NULL ORDER BY created, rowid").fetchall():
-            p = pick_sound(c, mode, name or None, kind or None)
-            if not p:
-                break
-            c.execute("UPDATE tags SET sound_id=? WHERE token=?", (p["id"], t["token"]))
-            n += 1
-    return RedirectResponse(f"/tags?msg={n}", status_code=303)
 
 
 @app.get("/export.csv")
@@ -334,3 +370,12 @@ def export_csv(request: Request):
         w.writerow([t["token"], tag_url(request, s, t["token"]), t["sound_label"] or "", t["note"], status(t)])
     return Response("﻿" + buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": "attachment; filename=weihnachtszauber-sticker.csv"})
+
+
+@app.get("/ca.crt")
+def ca_cert():
+    """Root-CA von mkcert zum Installieren auf Handys (siehe scripts/zertifikat.sh)."""
+    f = Path("certs/rootCA.pem")
+    if not f.exists():
+        raise HTTPException(404, "Noch kein Zertifikat erzeugt (scripts/zertifikat.sh)")
+    return FileResponse(f, media_type="application/x-x509-ca-cert", filename="weihnachtszauber-ca.crt")

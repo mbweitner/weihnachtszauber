@@ -16,37 +16,34 @@ Daten (Datenbank + MP3s) liegen in `data/` (anderer Ort: Umgebungsvariable `WZ_D
 
 ## Ablauf
 
-1. **Einstellungen** öffnen und die *Adresse des Servers* eintragen (z. B. `https://192.168.1.50:8443`).
-2. **Sounds** → MP3s hochladen (mehrere auf einmal) oder einen Ordner auf dem PC importieren. Erkannt werden `NAME_zettel_X.mp3`, `begruessung*.mp3`, `abschluss*.mp3`; alles andere heißt „Sonstiges“.
-3. **Sticker beschreiben** (am Android-Handy): Sound wählen *oder* automatisch auswählen lassen, Sticker ans Handy halten, aufkleben. Optional Notiz („Geschenk für Lian“).
-4. **Sticker** zeigt alle Einträge mit Status (angelegt / geschrieben / zugeordnet / abgespielt), Zuordnung ändern, Statistik zurücksetzen, Testabspielen, löschen.
-   Nachträglich zuordnen: iPhone-Sticker antippen (unbelegte Sticker zeigen sofort die Auswahl) oder am Android „Sticker scannen & zuordnen“.
+1. **Einstellungen** (⚙): die *Adresse des Servers* eintragen, z. B. `https://192.168.1.50:8443`.
+2. **Sounds**: MP3s importieren (mehrere auf einmal oder ganzer Ordner). Erkannt werden `NAME_zettel_X.mp3`, `begruessung*.mp3`, `abschluss*.mp3`. Dort filtern (Suche, Name, Art, Zettelnummer, „noch nicht vergeben“) und per Haken mehrere Sounds auswählen („Alle sichtbaren wählen“ geht auch). Die Auswahl bleibt gespeichert.
+3. **Schreiben** (Android/Chrome/HTTPS): Reihenfolge prüfen (↑ ↓ ✕), dann „Los“. Der Reihe nach erscheint „Sticker 3 von 12: Lian – Zettel 07“, Sticker ans Handy halten, aufkleben, weiter. Alternativ „Bereits beschriebene Sticker neu zuordnen“ (Sticker scannen, nächster Sound der Auswahl wird zugeordnet) oder „Nur anlegen“ für den CSV-Weg.
+4. **Sticker**: Liste mit Status, Sound ändern, Notiz, Testabspielen, löschen. Auch per iPhone: Sticker antippen, unbelegte Sticker zeigen sofort die Sound-Auswahl.
+5. **Statistik**: Sticker und belegte Sounds pro Name, Vergabe je Sound, Vergabe je Zettelnummer.
 
-### Zuordnungsmodi (aus dem tiptoi-Tool)
-- **Reihe**: nächster noch nicht vergebener Sound in Reihenfolge (Name, Begrüßung, Zettel 01…, Abschluss)
-- **Einmalig**: zufällig, jeder Sound nur einmal
-- **Verteilt**: zufällig, aber seltenste zuerst (gleichmäßig)
-- **Frei**: zufällig, Wiederholungen erlaubt
-
-Filter nach Name und Art (Zettel/Begrüßung/Abschluss) möglich. „Alle ohne Sound automatisch belegen“ füllt unbelegte Sticker in einem Rutsch.
+**Keine Zufallsfunktionen:** jeder Sticker bekommt genau den Sound, den du gewählt hast. Ein Sound wird standardmäßig nur **einmal** vergeben; bereits vergebene werden beim Schreiben übersprungen. Mehrfachvergabe geht nur, wenn du „Mehrfachvergabe erlauben“ ausdrücklich ankreuzt (bei Änderungen im Sticker-Tab kommt eine Rückfrage).
 
 ### Ausgabe
 - **Handy**: Seite mit großer Abspielfläche (iOS blockiert Autoplay, daher ein Tipp nötig).
-- **Server**: Ton läuft sofort beim Scannen am PC (mpv/ffplay). Umschaltbar global oder pro Gerät (Einstellungen).
-- **Bluetooth-Lautsprecher** am PC: koppeln (`bluetoothctl` oder Ubuntu-Einstellungen) und als Standard-Ausgabe wählen. Am Handy: Lautsprecher mit dem Handy koppeln.
+- **PC**: Ton läuft sofort beim Scannen am PC (mpv/ffplay). Umschaltbar global oder pro Gerät (Einstellungen).
+- **Bluetooth-Lautsprecher** am PC: koppeln (`bluetoothctl` oder Ubuntu-Einstellungen) und als Standard-Ausgabe wählen.
 
-## HTTPS für Web-NFC-Schreiben (nur Android/Chrome)
+## HTTPS-Zertifikat (nötig für Web-NFC-Schreiben)
 
-Lesen/Abspielen geht auch über `http://`. Beschreiben im Browser braucht HTTPS. Mit **mkcert** (Zertifikat für die IP des PCs):
+Lesen/Abspielen geht auch über `http://`; Schreiben im Browser braucht HTTPS. Ein Skript macht das lokal vertrauenswürdig:
 
 ```bash
-sudo apt install mkcert libnss3-tools
-mkcert -install
-mkdir -p certs && mkcert -cert-file certs/cert.pem -key-file certs/key.pem 192.168.1.50 localhost
-./start.sh        # erkennt certs/ und startet auf Port 8443 mit HTTPS
+scripts/zertifikat.sh            # nimmt die IP des PCs; oder: scripts/zertifikat.sh 192.168.1.50
+./start.sh                       # erkennt certs/ und startet HTTPS auf Port 8443
 ```
-Dann die CA auf das Android-Handy übertragen und installieren: Datei `$(mkcert -CAROOT)/rootCA.pem` aufs Handy, *Einstellungen → Sicherheit → Verschlüsselung & Anmeldedaten → Zertifikat installieren → CA-Zertifikat*. Danach `https://192.168.1.50:8443/neu` in Chrome öffnen. (Alternativ Caddy mit `tls internal` als Reverse Proxy; gleiche CA-Installation nötig.)
-iPhones müssen die CA nicht kennen, wenn nur `http://` auf den Stickern steht; mit `https://` muss sie auch dort installiert und vertraut werden. **Empfehlung:** erst 2–3 Sticker mit beiden Geräten testen.
+Das Skript installiert bei Bedarf `mkcert`, legt eine lokale Zertifizierungsstelle (CA) an und erzeugt `certs/cert.pem`, `certs/key.pem` und `certs/rootCA.pem`. Damit das Handy dem Zertifikat traut, muss die CA dort installiert werden (die Server-IP muss fest sein, sonst Zertifikat neu erzeugen):
+
+**Android:** `https://<IP>:8443/ca.crt` im Handy-Browser öffnen (Warnung einmalig bestätigen) oder `rootCA.pem` aufs Handy kopieren. Dann *Einstellungen → Sicherheit (und Datenschutz) → Weitere Sicherheitseinstellungen → Verschlüsselung & Anmeldedaten → Zertifikat installieren → CA-Zertifikat* und die Datei wählen. Chrome neu starten.
+
+**iPhone** (nur nötig, wenn auf den Stickern `https://` steht): `ca.crt` in Safari öffnen oder per AirDrop senden, „Profil geladen“ → *Einstellungen → Allgemein → VPN & Geräteverwaltung → Profil installieren*. Danach *Einstellungen → Allgemein → Info → Zertifikatsvertrauenseinstellungen* und die mkcert-CA **aktivieren**.
+
+Die Datei `rootCAkey.pem` im Ordner `mkcert -CAROOT` ist geheim und darf den PC nie verlassen.
 
 ## Ohne Web NFC schreiben
 Unter *Sticker* → **CSV für NFC Tools** laden (Token + URL). In der App „NFC Tools“ (Android/iOS) pro Sticker einen „Link/URL“-Eintrag mit der URL schreiben. Auch ein USB-Leser (z. B. ACR122U) geht.

@@ -46,7 +46,7 @@ def db():
         c.close()
 
 
-DEFAULTS = {"base_url": "", "output": "handy", "player": "auto", "mode": "verteilt"}
+DEFAULTS = {"base_url": "", "output": "handy", "player": "auto"}
 
 
 def get_settings(c):

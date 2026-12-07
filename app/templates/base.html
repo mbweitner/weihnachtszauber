@@ -1,9 +1,20 @@
 <!doctype html>
 <html lang="de"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <title>{% block title %}Weihnachtszauber{% endblock %}</title>
 <link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js"></script>
 </head><body>
-{% if not bare %}<nav><a href="/">🎄 Start</a><a href="/neu">Sticker beschreiben</a><a href="/tags">Sticker</a><a href="/sounds">Sounds</a><a href="/statistik">Statistik</a><a href="/einstellungen">⚙</a></nav>{% endif %}
+{% if not bare %}
+<header class="top"><a href="/">🎄 Weihnachtszauber</a><a href="/einstellungen" aria-label="Einstellungen">⚙</a></header>
+{% set p = request.url.path %}
+<nav class="tabs" aria-label="Hauptmenü">
+  <a href="/sounds" class="{{ 'on' if p.startswith('/sounds') }}"><b>🎙</b>Sounds</a>
+  <a href="/schreiben" class="{{ 'on' if p.startswith('/schreiben') }}"><b>📲</b>Schreiben</a>
+  <a href="/tags" class="{{ 'on' if p.startswith('/tags') }}"><b>🏷</b>Sticker</a>
+  <a href="/statistik" class="{{ 'on' if p.startswith('/statistik') }}"><b>📊</b>Statistik</a>
+</nav>
+{% endif %}
 <main>{% block body %}{% endblock %}</main>
 </body></html>

@@ -1,7 +1,20 @@
 {% extends "base.html" %}{% block title %}Statistik{% endblock %}{% block body %}
 <h1>Statistik</h1>
-<p>{{ ntags }} Sticker · {{ total }} Wiedergaben</p>
-<h2>Status</h2><ul>{% for k,v in counts.items() %}<li>{{ k }}: {{ v }}</li>{% else %}<li>–</li>{% endfor %}</ul>
-<h2>Meistgespielt</h2><ul>{% for r in top %}<li>{{ r.label }}: {{ r.n }}×</li>{% else %}<li>–</li>{% endfor %}</ul>
-<h2>Noch keinem Sticker zugeordnet</h2><ul>{% for r in unused %}<li>{{ r.label }}</li>{% else %}<li>–</li>{% endfor %}</ul>
+<div class="kpis">
+  <div class="card kpi"><b>{{ ntags }}</b><small>Sticker</small></div>
+  <div class="card kpi"><b>{{ ntags - ohne_sound }}</b><small>mit Sound</small></div>
+  <div class="card kpi"><b>{{ total }}</b><small>Wiedergaben</small></div>
+</div>
+<h2>Pro Name</h2><div class="card">
+{% for n,d in names.items() %}<div class="stat"><div class="n"><b>{{ n }}</b><br><small>{{ d.tags }} Sticker · {{ d.belegt }}/{{ d.sounds }} Sounds belegt{% if d.doppelt %} · <span class="badge warn">{{ d.doppelt }} doppelt</span>{% endif %}</small></div>
+  <div class="bar" title="belegte Sounds"><i style="width:{{ (d.belegt*100//d.sounds) if d.sounds else 0 }}%"></i></div><div class="v">{{ d.belegt }}/{{ d.sounds }}</div></div>
+{% else %}–{% endfor %}</div>
+<h2>Zettelnummern <small>(wie oft vergeben)</small></h2>
+<div class="numgrid">{% for n,c in nums.items() %}<a href="/sounds?num={{ n }}" class="{{ 'c1' if c==1 else ('c2' if c>1) }}"><b>{{ n }}</b><small>{{ c }}×</small></a>{% else %}<span class="muted">Keine Zettel.</span>{% endfor %}</div>
+<small class="muted">Grau = noch nie, grün = einmal, gelb = mehrfach.</small>
+<h2>Vergabe je Sound</h2><div class="card">
+{% for s in sounds %}<div class="stat"><div class="n">{{ s.label }}</div>
+  <div class="bar"><i class="{{ 'w' if s.used>1 }}" style="width:{{ (s.used*100//max_sound) if max_sound else 0 }}%"></i></div><div class="v">{{ s.used }}×</div></div>
+{% else %}–{% endfor %}</div>
+<p><a class="btn" href="/sounds?free=1">Noch nicht vergebene Sounds anzeigen</a></p>
 {% endblock %}

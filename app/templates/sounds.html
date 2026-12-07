@@ -1,21 +1,55 @@
 {% extends "base.html" %}{% block title %}Sounds{% endblock %}{% block body %}
 <h1>Sounds</h1>
-{% if msg %}<div class="ok">{{ msg }}</div>{% endif %}
-<form method="post" action="/sounds/import" enctype="multipart/form-data">
-  <label>MP3-Dateien auswählen (mehrere möglich)</label>
-  <input type="file" name="files" multiple accept="audio/*">
-  <button class="big">Importieren</button>
-</form>
-<form method="post" action="/sounds/import-ordner">
-  <label>Oder Ordner auf dem Server (z. B. /home/momo/Dokumente/Weihnachtszauber/audio)</label>
-  <input name="path" placeholder="/pfad/zum/ordner"><button>Ordner importieren</button>
-</form>
-<p class="muted">Namen erkannt aus: <code>NAME_zettel_X.mp3</code>, <code>begruessung*.mp3</code>, <code>abschluss*.mp3</code>.</p>
-<table>
-{% for s in sounds %}<tr><td>{{ s.label }}<br><small class="muted">{{ s.filename }} · {{ s.used }}× vergeben</small></td>
-<td><audio controls preload="none" src="/audio/{{ s.id }}"></audio></td>
-<td><button onclick="fetch('/sounds/{{ s.id }}/testen',{method:'POST'})">🔊 Server</button>
-<form method="post" action="/sounds/{{ s.id }}/loeschen" onsubmit="return confirm('Löschen?')"><button class="danger">✕</button></form></td></tr>
-{% else %}<tr><td>Noch keine Sounds.</td></tr>{% endfor %}
-</table>
+{% if msg %}<div class="notice ok">{{ msg }}</div>{% endif %}
+<details class="card"><summary><b>MP3-Dateien importieren</b></summary>
+  <form method="post" action="/sounds/import" enctype="multipart/form-data">
+    <label>Dateien auswählen (mehrere möglich)</label><input type="file" name="files" multiple accept="audio/*">
+    <p><button class="primary">Importieren</button></p></form>
+  <form method="post" action="/sounds/import-ordner">
+    <label>Oder Ordner auf dem PC</label><input name="path" placeholder="/home/…/audio"><p><button>Ordner importieren</button></p></form>
+  <small class="muted">Erkannt: <code>NAME_zettel_X.mp3</code>, <code>begruessung*.mp3</code>, <code>abschluss*.mp3</code>.</small>
+</details>
+<div class="sticky">
+  <div class="filters">
+    <input id="q" class="wide" type="search" placeholder="Suchen …" aria-label="Suchen">
+    <select id="fname" aria-label="Name"><option value="">Alle Namen</option>{% for n in names %}<option>{{ n }}</option>{% endfor %}</select>
+    <select id="fkind" aria-label="Art"><option value="">Alle Arten</option>{% for k,t in KIND_TITLE.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select>
+    <input id="fnum" type="number" min="0" placeholder="Zettel-Nr." aria-label="Zettelnummer">
+    <select id="fused" aria-label="Vergabe"><option value="">Alle</option><option value="free">Noch nicht vergeben</option><option value="used">Schon vergeben</option></select>
+  </div>
+  <div class="row" style="margin-top:.5rem"><small id="count" class="muted" aria-live="polite"></small><span style="flex:1"></span>
+    <button class="ghost" id="allvis">Alle sichtbaren wählen</button></div>
+</div>
+<div class="grid" id="list">
+{% for s in sounds %}
+<div class="card sound" data-id="{{ s.id }}" data-name="{{ s.name or '' }}" data-kind="{{ s.kind }}" data-num="{{ s.number if s.number is not none else '' }}" data-used="{{ s.used }}" data-text="{{ (s.label ~ ' ' ~ s.filename)|lower }}">
+  <label class="pick"><input type="checkbox" aria-label="{{ s.label }} auswählen"></label>
+  <div class="t"><b>{{ s.label }}</b>
+    <div><span class="badge {{ 'ok' if s.used==1 else ('warn' if s.used>1 else '') }}">{{ s.used }}× vergeben</span> <small class="muted">{{ s.filename }}</small></div></div>
+  <button class="ghost play" aria-label="Anhören">▶</button>
+  <button class="ghost srv" aria-label="Am PC abspielen" title="Am PC abspielen">🔊</button>
+  <form method="post" action="/sounds/{{ s.id }}/loeschen" onsubmit="return confirm('Sound „{{ s.label }}“ wirklich löschen?')"><button class="danger" aria-label="Löschen">✕</button></form>
+</div>
+{% else %}<div class="notice">Noch keine Sounds importiert.</div>{% endfor %}
+</div>
+<div class="selbar" id="selbar" hidden><span id="selcount"></span><button id="clear">Leeren</button><a class="btn" href="/schreiben">Auswahl zuordnen →</a></div>
+<script>
+const $=id=>document.getElementById(id), cards=[...document.querySelectorAll('.sound')];
+const f={q:$('q'),name:$('fname'),kind:$('fkind'),num:$('fnum'),used:$('fused')};
+const params=new URLSearchParams(location.search);
+if(params.get('num')) f.num.value=params.get('num'); if(params.get('name')) f.name.value=params.get('name'); if(params.get('free')) f.used.value='free';
+function visible(c){const d=c.dataset;
+  return (!f.q.value||d.text.includes(f.q.value.toLowerCase()))&&(!f.name.value||d.name==f.name.value)&&(!f.kind.value||d.kind==f.kind.value)
+   &&(f.num.value===''||d.num===f.num.value)&&(f.used.value!=='free'||d.used==0)&&(f.used.value!=='used'||d.used>0)}
+function filter(){let n=0;cards.forEach(c=>{const v=visible(c);c.hidden=!v;if(v)n++});$('count').textContent=n+' von '+cards.length}
+function sync(){const sel=Sel.get();cards.forEach(c=>{const on=sel.includes(+c.dataset.id);c.classList.toggle('sel',on);c.querySelector('input').checked=on});
+  $('selbar').hidden=!sel.length;$('selcount').textContent=sel.length+' ausgewählt'}
+Object.values(f).forEach(e=>e.addEventListener('input',filter));
+cards.forEach(c=>{c.querySelector('input').onchange=e=>{Sel.toggle(+c.dataset.id,e.target.checked);sync()};
+  c.querySelector('.play').onclick=()=>{let a=c.querySelector('audio');if(!a){a=document.createElement('audio');a.controls=true;a.src='/audio/'+c.dataset.id;c.querySelector('.t').appendChild(a)}a.play()};
+  c.querySelector('.srv').onclick=()=>fetch('/sounds/'+c.dataset.id+'/testen',{method:'POST'})});
+$('allvis').onclick=()=>{const sel=Sel.get();cards.filter(c=>!c.hidden).forEach(c=>{const id=+c.dataset.id;if(!sel.includes(id))sel.push(id)});Sel.set(sel);sync()};
+$('clear').onclick=()=>{Sel.set([]);sync()};
+filter();sync();
+</script>
 {% endblock %}
