@@ -1,4 +1,5 @@
 """Gemeinsame Helfer für main.py und die Funktions-Router (app/features/*)."""
+import hashlib
 import re
 import secrets
 from datetime import date
@@ -54,9 +55,9 @@ def import_audio(c, filename, data: bytes):
     kind, name, num = parse_filename(filename)
     label = make_label(kind, name, num, filename)
     c.execute(
-        "INSERT INTO sounds(filename,kind,name,number,label) VALUES(?,?,?,?,?) "
-        "ON CONFLICT(filename) DO UPDATE SET kind=excluded.kind,name=excluded.name,number=excluded.number,label=excluded.label",
-        (safe, kind, name, num, label))
+        "INSERT INTO sounds(filename,kind,name,number,label,sha1) VALUES(?,?,?,?,?,?) "
+        "ON CONFLICT(filename) DO UPDATE SET kind=excluded.kind,name=excluded.name,number=excluded.number,label=excluded.label,sha1=excluded.sha1",
+        (safe, kind, name, num, label, hashlib.sha1(data).hexdigest()))
     return label
 
 

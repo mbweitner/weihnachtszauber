@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 MIGRATIONS = [
     ("tags", "gift", "TEXT DEFAULT ''"),
     ("tags", "recipient", "TEXT DEFAULT ''"),
+    ("sounds", "sha1", "TEXT"),  # Prüfsumme zum Erkennen doppelter Dateien
     ("tags", "no", "INTEGER"),  # laufende Sticker-Nummer
     ("tags", "unlock_date", "TEXT"),  # Abspiel-Sperre: frühestens ab diesem Tag (YYYY-MM-DD)
 ]
