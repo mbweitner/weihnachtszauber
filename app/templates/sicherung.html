@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}Datensicherung{% endblock %}{% block body %}
+<h1>Datensicherung</h1>
+<p class="muted">Die Token auf den Stickern sind fest. Geht die Datenbank verloren, funktionieren alle beschriebenen Sticker nicht mehr. Mach vor jedem wichtigen Schritt (und vor dem Verschenken) eine Sicherung.</p>
+{% if msg %}<div class="notice ok">{{ msg }}</div>{% endif %}{% if err %}<div class="notice err">{{ err }}</div>{% endif %}
+<div class="card"><b>Exportieren</b><p class="muted">ZIP mit Datenbank (Sticker, Zuordnungen, Statistik, Einstellungen) und allen Sounds.</p>
+  <a class="btn primary big" href="/sicherung.zip">⬇ Sicherung herunterladen</a></div>
+<div class="card" style="margin-top:1rem"><b>Importieren</b>
+  <p class="muted">Ersetzt <b>alle</b> aktuellen Daten durch die Sicherung (z. B. nach einem Rechnerwechsel). Der bisherige Stand wird vorher automatisch als Kopie abgelegt.</p>
+  <form method="post" action="/sicherung/import" enctype="multipart/form-data" onsubmit="return confirm('Aktuelle Daten wirklich durch die Sicherung ersetzen?')">
+    <input type="file" name="file" accept=".zip" required>
+    <label class="check"><input type="checkbox" name="confirm" value="1"> <span>Ja, aktuelle Daten ersetzen</span></label>
+    <button class="danger big">Sicherung einspielen</button></form></div>
+{% if kept %}<h2>Automatische Kopien vor Importen</h2><div class="card">{% for k in kept %}<div class="stat"><a href="/sicherung/behalten/{{ k }}">{{ k }}</a></div>{% endfor %}</div>{% endif %}
+<p class="muted" style="margin-top:1rem">Der Server-Datenordner (<code>data/</code>) lässt sich auch einfach direkt kopieren.</p>
+{% endblock %}

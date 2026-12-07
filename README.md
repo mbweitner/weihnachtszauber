@@ -70,3 +70,7 @@ Es gibt keine Anmeldung; der Server gehört nur ins Heimnetz (nicht per Portfrei
 ## Noch offen / Ideen
 - Nutzung außerhalb des Heimnetzes: statischer Export der Seiten + MP3s (noch nicht gebaut).
 - Druckbare Beschriftung (A4-PDF), niedrige Priorität.
+
+## Weitere Funktionen
+
+- **Datensicherung** (Startseite → Datensicherung, `/sicherung`): ZIP-Export von Datenbank und Sounds, Import ersetzt alle Daten (vorher wird automatisch eine Kopie `data/sicherung-vor-import-*.zip` angelegt). Wichtig, weil die Token auf den Stickern fest sind.
