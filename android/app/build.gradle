@@ -1,0 +1,62 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'com.chaquo.python'
+}
+
+android {
+    namespace 'de.weihnachtszauber.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'de.weihnachtszauber.app'
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
+    }
+    buildTypes {
+        release {
+            // Debug-Schlüssel, damit die APK ohne eigenen Keystore installierbar ist (App ist nicht für den Play Store)
+            signingConfig signingConfigs.debug
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    sourceSets {
+        main { python.srcDir "$buildDir/pysrc" }
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = '3.12'
+        pip {
+            // FastAPI + pydantic 1.x: reines Python, keine nativen Erweiterungen nötig
+            install 'fastapi==0.110.3'
+            install 'pydantic==1.10.21'
+            install 'uvicorn==0.30.6'
+            install 'jinja2'
+            install 'python-multipart'
+            install 'segno'
+            install 'pillow'
+            install 'reportlab==4.2.5'
+        }
+    }
+}
+
+// Den Python-Server aus ../../app in die App kopieren (eine Quelle für PC und Android)
+tasks.register('syncPython', Copy) {
+    from("${rootDir}/../app") { include '**/*.py', '**/*.html', '**/*.css', '**/*.js' }
+    into "$buildDir/pysrc/app"
+}
+tasks.matching { it.name == 'preBuild' || (it.name.startsWith('merge') && it.name.endsWith('PythonSources')) }.configureEach { dependsOn 'syncPython' }
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.13.1'
+}

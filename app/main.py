@@ -421,6 +421,29 @@ def verbinden(request: Request):
                   ca_qr=qr_svg(f"{addr}/ca.crt") if cert and addr.startswith("https") else None, configured=configured, current=str(request.base_url).rstrip("/"))
 
 
+def apk_file():
+    """Die APK, die der Server zum Herunterladen anbietet (Android-App selbst, data/weihnachtszauber.apk oder lokaler Gradle-Build)."""
+    cands = [os.environ.get("WZ_APK", ""), str(database.DATA_DIR / "weihnachtszauber.apk"),
+             str(HERE.parent / "android/app/build/outputs/apk/debug/app-debug.apk")]
+    return next((Path(c) for c in cands if c and Path(c).is_file()), None)
+
+
+@app.get("/app", response_class=HTMLResponse)
+def app_page(request: Request):
+    f = apk_file()
+    addr = base_url(request, {"base_url": ""})
+    link = f"{addr}/app/weihnachtszauber.apk"
+    return render(request, "app.html", apk=f, link=link, qr=qr_svg(link) if f else None, size=round(f.stat().st_size / 1e6, 1) if f else 0)
+
+
+@app.get("/app/weihnachtszauber.apk")
+def app_download():
+    f = apk_file()
+    if not f:
+        raise HTTPException(404, "Keine APK vorhanden")
+    return FileResponse(f, media_type="application/vnd.android.package-archive", filename="weihnachtszauber.apk")
+
+
 @app.get("/api/player")
 def player_status():
     return {"status": player.status()}

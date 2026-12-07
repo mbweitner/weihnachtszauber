@@ -5,6 +5,7 @@
   <div style="max-width:280px;margin:0 auto">{{ addr_qr|safe }}</div>
   <p><b style="font-size:1.3rem;overflow-wrap:anywhere">{{ addr }}</b></p>
 </div>
+<p class="muted" style="text-align:center"><a href="/app">📱 Android-App installieren</a></p>
 {% if configured and configured != addr %}
 <div class="notice">In den Einstellungen steht als Sticker-Adresse <code>{{ configured }}</code>. Die Sticker verweisen genau dorthin.</div>
 {% endif %}
@@ -16,5 +17,9 @@
   <p><a href="/ca.crt">{{ ca_url }}</a></p>
 </div>
 {% endif %}
+{% if android %}
+<div class="notice">Andere Handys finden den Server nicht? Beide im selben WLAN (nicht Gastnetz), in der App den Server gestartet lassen und beim Router für dieses Handy eine feste IP (DHCP-Reservierung) einrichten – siehe <code>android/ANLEITUNG.md</code>.</div>
+{% else %}
 <div class="notice">Das Handy findet den Server nicht? Gleiches WLAN (nicht Gastnetz), und auf dem PC ggf. die Firewall öffnen: <code>sudo ufw allow {{ addr.rsplit(':',1)[1] }}/tcp</code>.</div>
+{% endif %}
 {% endblock %}

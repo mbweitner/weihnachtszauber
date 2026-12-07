@@ -88,3 +88,8 @@ Es gibt keine Anmeldung; der Server gehört nur ins Heimnetz (nicht per Portfrei
 - **Fehlerseite für Beschenkte:** Unbekannte Seiten und Serverfehler zeigen im Browser eine freundliche Seite („Hoppla …“, „Nochmal versuchen“) statt Rohtext; die Abspielseite meldet freundlich, wenn der Ton nicht startet. Ist der PC ganz aus oder nicht im WLAN, kann nur der Browser selbst eine Fehlermeldung zeigen – der Server muss zum Verschenken laufen.
 - **Test-Checkliste** (`/checkliste`): führt durch Zertifikat, Android-Schreiben, iPhone-Scannen, Ton am PC und die Schritte vor dem Verschenken. Was der Server selbst erkennt (Sounds, Zertifikat, Adresse, beschriebene/gescannte Sticker, mpv/ffplay) wird automatisch abgehakt, der Rest manuell (gespeichert im Browser).
 - **Statischer Export** (`/statisch`, Konsole: `python -m app.features.statisch ziel.zip`): alle Sticker-Seiten und Sounds als ZIP für beliebigen Webspace mit HTTPS (GitHub Pages, Netlify, …), damit Geschenke auch außerhalb des Heimnetzes sprechen. Die „Adresse des Servers“ muss die spätere Webspace-Adresse sein (steht fest auf den Stickern, **vor dem Beschreiben** setzen). Dateinamen sind neutral (ohne Namen), Abspiel-Sperre und Begrüßung-beim-ersten-Mal laufen im Browser des Beschenkten. Hinweis: Wer den Link kennt, kann den Ton abrufen; Statistik und PC-Lautsprecher gibt es im Export nicht.
+
+
+## Android-App
+
+Den Server gibt es auch als installierbare Android-App (mit nativem NFC-Lesen/-Schreiben, ohne HTTPS-Zertifikat): siehe [android/ANLEITUNG.md](android/ANLEITUNG.md). Jeder laufende Server bietet die APK unter `/app` zum Herunterladen an (PC: `data/weihnachtszauber.apk` ablegen).

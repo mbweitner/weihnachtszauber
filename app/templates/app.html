@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% block title %}Android-App{% endblock %}{% block body %}
+<h1>📱 Android-App installieren</h1>
+{% if apk %}
+<div class="card" style="text-align:center">
+  <p class="muted">Dieses Handy tippt unten auf „Herunterladen“, ein anderes Handy scannt den QR-Code (beide im selben WLAN):</p>
+  <div style="max-width:260px;margin:0 auto">{{ qr|safe }}</div>
+  <p><b style="overflow-wrap:anywhere">{{ link }}</b></p>
+  <p><a class="btn primary big" href="/app/weihnachtszauber.apk">APK herunterladen ({{ size }} MB)</a></p>
+</div>
+<div class="card"><b>Installieren</b>
+  <ol>
+    <li>Die heruntergeladene Datei <code>weihnachtszauber.apk</code> öffnen (Benachrichtigung oder App „Dateien“ → Downloads).</li>
+    <li>Android fragt nach „Unbekannte Apps installieren“: Für den Browser (bzw. die Dateien-App) <b>zulassen</b> und zurück zur Installation.</li>
+    <li>Falls Play Protect warnt: „Trotzdem installieren“ (die App ist selbst gebaut und nicht im Play Store).</li>
+    <li>App öffnen, Benachrichtigungen erlauben (der Server läuft als Dienst im Hintergrund).</li>
+  </ol>
+  <p class="muted">Die App enthält Server und NFC-Schreiben/-Lesen. Sticker-Besitzer brauchen <b>keine</b> App: Sticker mit dem Handy antippen genügt.</p>
+</div>
+{% else %}
+<div class="notice">Auf diesem Server liegt noch keine APK. Lege sie als <code>data/weihnachtszauber.apk</code> ab (Download aus GitHub: Actions → „Android-APK“ → Artefakt) oder bau sie mit <code>android/ANLEITUNG.md</code>.</div>
+{% endif %}
+{% endblock %}
