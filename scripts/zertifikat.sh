@@ -11,6 +11,9 @@ if ! command -v mkcert >/dev/null; then
     || { echo "apt-Installation fehlgeschlagen. Binary von https://github.com/FiloSottile/mkcert/releases laden, als 'mkcert' ins PATH legen und Skript neu starten."; exit 1; }
 fi
 
+# certutil (libnss3-tools) wird gebraucht, damit mkcert die CA auch in Chrome/Chromium/Firefox einträgt
+command -v certutil >/dev/null || sudo apt-get install -y libnss3-tools
+
 NAMES=("$@")
 if [ ${#NAMES[@]} -eq 0 ]; then
   IP=$(hostname -I | awk '{print $1}')
@@ -23,6 +26,11 @@ mkcert -cert-file certs/cert.pem -key-file certs/key.pem "${NAMES[@]}"
 cp "$(mkcert -CAROOT)/rootCA.pem" certs/rootCA.pem
 
 cat <<M
+BROWSER AM PC: Chrome/Firefox neu starten, damit sie die neue CA kennen. Und die Seite mit genau
+  einer dieser Adressen öffnen: ${NAMES[*]} (andere Adressen/Namen lösen eine Warnung aus).
+  Firefox als Snap oder Chromium als Snap sehen die CA oft nicht: in Firefox unter about:config
+  security.enterprise_roots.enabled auf true setzen, oder certs/rootCA.pem unter
+  Einstellungen → Datenschutz & Sicherheit → Zertifikate anzeigen → Zertifizierungsstellen → Importieren laden.
 
 Fertig. Dateien in certs/ (cert.pem, key.pem, rootCA.pem).
 1. Server starten:  ./start.sh   (HTTPS auf Port 8443)

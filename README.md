@@ -29,6 +29,9 @@ Daten (Datenbank + MP3s) liegen in `data/` (anderer Ort: Umgebungsvariable `WZ_D
 - **PC**: Ton läuft sofort beim Scannen am PC (mpv/ffplay). Umschaltbar global oder pro Gerät (Einstellungen).
 - **Bluetooth-Lautsprecher** am PC: koppeln (`bluetoothctl` oder Ubuntu-Einstellungen) und als Standard-Ausgabe wählen.
 
+## Server finden: QR-Code
+Beim Start zeigt der Server in der Konsole seine Adresse als Text **und QR-Code**. Dieselbe Seite gibt es im Browser unter 📶 (`/verbinden`), mit QR-Code für Adresse und – bei HTTPS – für das CA-Zertifikat. Handy und PC müssen im selben WLAN sein (kein Gastnetz). Blockiert die Firewall, hilft `sudo ufw allow 8000/tcp` (bzw. 8443).
+
 ## HTTPS-Zertifikat (nötig für Web-NFC-Schreiben)
 
 Lesen/Abspielen geht auch über `http://`; Schreiben im Browser braucht HTTPS. Ein Skript macht das lokal vertrauenswürdig:
@@ -37,7 +40,9 @@ Lesen/Abspielen geht auch über `http://`; Schreiben im Browser braucht HTTPS. E
 scripts/zertifikat.sh            # nimmt die IP des PCs; oder: scripts/zertifikat.sh 192.168.1.50
 ./start.sh                       # erkennt certs/ und startet HTTPS auf Port 8443
 ```
-Das Skript installiert bei Bedarf `mkcert`, legt eine lokale Zertifizierungsstelle (CA) an und erzeugt `certs/cert.pem`, `certs/key.pem` und `certs/rootCA.pem`. Damit das Handy dem Zertifikat traut, muss die CA dort installiert werden (die Server-IP muss fest sein, sonst Zertifikat neu erzeugen):
+Das Skript installiert `libnss3-tools` (damit die CA auch in Chrome und Firefox am PC landet) und bei Bedarf `mkcert`, legt eine lokale Zertifizierungsstelle (CA) an und erzeugt `certs/cert.pem`, `certs/key.pem` und `certs/rootCA.pem`. Damit das Handy dem Zertifikat traut, muss die CA dort installiert werden (die Server-IP muss fest sein, sonst Zertifikat neu erzeugen):
+
+**Warnung „Nicht sicher“ am PC:** Ohne Zertifikat (Start über `http://`) zeigt Chrome immer „Nicht sicher“, das ist normal und harmlos im Heimnetz. Mit Zertifikat darf **keine** Warnung kommen. Kommt sie trotzdem: (1) Browser nach dem Skript komplett neu starten; (2) genau die Adresse nutzen, für die das Zertifikat erzeugt wurde (die IP aus der Konsole, nicht einen anderen Namen); (3) bei Firefox/Chromium als **Snap** (Ubuntu-Standard) die CA von Hand eintragen: Firefox → `about:config` → `security.enterprise_roots.enabled` = `true`, oder *Einstellungen → Datenschutz & Sicherheit → Zertifikate anzeigen → Zertifizierungsstellen → Importieren* mit `certs/rootCA.pem`; (4) Skript erneut ausführen, wenn sich die IP geändert hat.
 
 **Android:** `https://<IP>:8443/ca.crt` im Handy-Browser öffnen (Warnung einmalig bestätigen) oder `rootCA.pem` aufs Handy kopieren. Dann *Einstellungen → Sicherheit (und Datenschutz) → Weitere Sicherheitseinstellungen → Verschlüsselung & Anmeldedaten → Zertifikat installieren → CA-Zertifikat* und die Datei wählen. Chrome neu starten.
 

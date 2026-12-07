@@ -75,3 +75,8 @@ def test_unassigned_and_server(client):
     client.post("/einstellungen", data={"output": "server", "player_cmd": "true", "base_url": "https://x:1"})
     assert "Lautsprecher" in client.get(f"/t/{t}").text
     assert client.get("/export.csv").text.count("https://x:1/t/") == 1
+
+
+def test_verbinden(client):
+    r = client.get("/verbinden")
+    assert r.status_code == 200 and "<svg" in r.text

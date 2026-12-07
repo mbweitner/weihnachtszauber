@@ -2,8 +2,11 @@ import csv
 import io
 import re
 import secrets
+import socket
+import os
 from pathlib import Path
 
+import segno
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -20,9 +23,34 @@ app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 templates = Jinja2Templates(directory=HERE / "templates")
 
 
+def lan_address():
+    """Adresse, unter der der Server im Heimnetz erreichbar ist (IP des PCs + Port + http/https)."""
+    ip = "localhost"
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sk:
+            sk.connect(("10.255.255.255", 1))  # sendet nichts, ermittelt nur die Netzwerkkarte
+            ip = sk.getsockname()[0]
+    except OSError:
+        pass
+    scheme = os.environ.get("WZ_SCHEME", "http")
+    port = os.environ.get("WZ_PORT", "8000")
+    return f"{scheme}://{ip}:{port}"
+
+
+def qr_svg(text):
+    return segno.make(text, error="m").svg_inline(scale=6, border=2, dark="#1f5a3f", light="#ffffff", omitsize=False)
+
+
 @app.on_event("startup")
 def _startup():
     database.init()
+    addr = lan_address()
+    print("\n🎄 Weihnachtszauber läuft. Adresse für das Handy:\n\n    " + addr + "\n")
+    try:
+        segno.make(addr, error="l").terminal(compact=True)
+    except Exception:
+        pass
+    print("\n(Diese Adresse steht auch unter " + addr + "/verbinden)\n")
 
 
 # ---------- Hilfsfunktionen ----------
@@ -379,3 +407,13 @@ def ca_cert():
     if not f.exists():
         raise HTTPException(404, "Noch kein Zertifikat erzeugt (scripts/zertifikat.sh)")
     return FileResponse(f, media_type="application/x-x509-ca-cert", filename="weihnachtszauber-ca.crt")
+
+
+@app.get("/verbinden", response_class=HTMLResponse)
+def verbinden(request: Request):
+    addr = lan_address()
+    with db() as c:
+        configured = database.get_settings(c)["base_url"]
+    cert = Path("certs/rootCA.pem").exists()
+    return render(request, "verbinden.html", addr=addr, addr_qr=qr_svg(addr), ca_url=f"{addr}/ca.crt",
+                  ca_qr=qr_svg(f"{addr}/ca.crt") if cert and addr.startswith("https") else None, configured=configured, current=str(request.base_url).rstrip("/"))

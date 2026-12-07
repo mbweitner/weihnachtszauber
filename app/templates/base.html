@@ -7,7 +7,7 @@
 <script src="/static/app.js"></script>
 </head><body>
 {% if not bare %}
-<header class="top"><a href="/">🎄 Weihnachtszauber</a><a href="/einstellungen" aria-label="Einstellungen">⚙</a></header>
+<header class="top"><a href="/">🎄 Weihnachtszauber</a><span><a href="/verbinden" aria-label="Verbinden (QR-Code)" style="display:inline-flex">📶</a><a href="/einstellungen" aria-label="Einstellungen" style="display:inline-flex">⚙</a></span></header>
 {% set p = request.url.path %}
 <nav class="tabs" aria-label="Hauptmenü">
   <a href="/sounds" class="{{ 'on' if p.startswith('/sounds') }}"><b>🎙</b>Sounds</a>

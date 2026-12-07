@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block title %}Verbinden{% endblock %}{% block body %}
+<h1>Mit dem Handy verbinden</h1>
+<div class="card" style="text-align:center">
+  <p class="muted">Diese Adresse im Handy-Browser öffnen oder den QR-Code scannen (Handy im selben WLAN):</p>
+  <div style="max-width:280px;margin:0 auto">{{ addr_qr|safe }}</div>
+  <p><b style="font-size:1.3rem;overflow-wrap:anywhere">{{ addr }}</b></p>
+</div>
+{% if configured and configured != addr %}
+<div class="notice">In den Einstellungen steht als Sticker-Adresse <code>{{ configured }}</code>. Die Sticker verweisen genau dorthin.</div>
+{% endif %}
+{% if ca_qr %}
+<h2>Zertifikat aufs Handy</h2>
+<div class="card" style="text-align:center">
+  <p class="muted">Zum Installieren der CA (siehe README). Zuerst diese Seite einmal trotz Warnung öffnen.</p>
+  <div style="max-width:220px;margin:0 auto">{{ ca_qr|safe }}</div>
+  <p><a href="/ca.crt">{{ ca_url }}</a></p>
+</div>
+{% endif %}
+<div class="notice">Das Handy findet den Server nicht? Gleiches WLAN (nicht Gastnetz), und auf dem PC ggf. die Firewall öffnen: <code>sudo ufw allow {{ addr.rsplit(':',1)[1] }}/tcp</code>.</div>
+{% endblock %}
