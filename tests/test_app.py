@@ -80,3 +80,24 @@ def test_unassigned_and_server(client):
 def test_verbinden(client):
     r = client.get("/verbinden")
     assert r.status_code == 200 and "<svg" in r.text
+
+
+def test_player_pause_stop(client):
+    from app import player
+    upload(client, ["abschluss.mp3"])
+    assert client.get("/api/player").json()["status"] == "stopped"
+    # sleep als Platzhalter-Player: pausieren (SIGSTOP), weiter, ersetzen, stoppen
+    client.post("/einstellungen", data={"output": "server", "player_cmd": "sh -c 'sleep 30' x"})
+    assert client.post("/sounds/1/testen").json()["ok"]
+    first = player._proc.pid
+    assert client.get("/api/player").json()["status"] == "playing"
+    assert client.post("/api/player/pause").json()["status"] == "paused"
+    assert client.post("/api/player/pause").json()["status"] == "playing"
+    # neuer Titel ersetzt den laufenden
+    client.post("/sounds/1/testen")
+    assert player._proc.pid != first and player._proc.poll() is None
+    assert client.post("/api/player/stop").json()["status"] == "stopped"
+    assert client.get("/api/player").json()["status"] == "stopped"
+    t = client.post("/api/tags", json={"sound_id": 1}).json()["token"]
+    page = client.get(f"/t/{t}").text
+    assert "Nochmal" in page and 'id="stop"' in page

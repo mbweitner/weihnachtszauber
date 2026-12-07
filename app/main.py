@@ -417,3 +417,19 @@ def verbinden(request: Request):
     cert = Path("certs/rootCA.pem").exists()
     return render(request, "verbinden.html", addr=addr, addr_qr=qr_svg(addr), ca_url=f"{addr}/ca.crt",
                   ca_qr=qr_svg(f"{addr}/ca.crt") if cert and addr.startswith("https") else None, configured=configured, current=str(request.base_url).rstrip("/"))
+
+
+@app.get("/api/player")
+def player_status():
+    return {"status": player.status()}
+
+
+@app.post("/api/player/pause")
+def player_pause():
+    return {"status": player.pause()}
+
+
+@app.post("/api/player/stop")
+def player_stop():
+    player.stop()
+    return {"status": "stopped"}

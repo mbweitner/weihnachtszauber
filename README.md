@@ -26,7 +26,8 @@ Daten (Datenbank + MP3s) liegen in `data/` (anderer Ort: Umgebungsvariable `WZ_D
 
 ### Ausgabe
 - **Handy**: Seite mit großer Abspielfläche (iOS blockiert Autoplay, daher ein Tipp nötig).
-- **PC**: Ton läuft sofort beim Scannen am PC (mpv/ffplay). Umschaltbar global oder pro Gerät (Einstellungen).
+- **PC**: Ton läuft sofort beim Scannen am PC (mpv/ffplay). Auf der Abspielseite und (als gelbe Leiste oben) in der Verwaltung gibt es **Pause/Weiter** und **Stopp**, auch beim Testabspielen (🔊). Ein neuer Scan ersetzt den laufenden Titel. Pause läuft bei mpv über dessen IPC-Socket, sonst über SIGSTOP/SIGCONT.
+- Auf dem **Handy** hat die Abspielseite ebenfalls Pause/Weiter und Stopp. Umschaltbar global oder pro Gerät (Einstellungen).
 - **Bluetooth-Lautsprecher** am PC: koppeln (`bluetoothctl` oder Ubuntu-Einstellungen) und als Standard-Ausgabe wählen.
 
 ## Server finden: QR-Code
