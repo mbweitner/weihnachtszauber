@@ -7,5 +7,6 @@
 </div>
 <p><a class="btn primary big" href="/sounds">1. Sounds auswählen</a></p>
 <p><a class="btn big" href="/schreiben">2. Auf Sticker schreiben</a></p>
+{% if tools %}<h2>Werkzeuge</h2><div class="grid">{% for url,icon,title,text in tools %}<a class="card" href="{{ url }}" style="text-decoration:none;color:inherit"><b>{{ icon }} {{ title }}</b><br><small class="muted">{{ text }}</small></a>{% endfor %}</div>{% endif %}
 {% if not n.sounds %}<div class="notice">Noch keine Sounds – öffne „Sounds“ und importiere die MP3-Dateien.</div>{% endif %}
 {% endblock %}

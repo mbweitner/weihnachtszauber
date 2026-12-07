@@ -1,0 +1,87 @@
+"""Gemeinsame Helfer für main.py und die Funktions-Router (app/features/*)."""
+import re
+import secrets
+from pathlib import Path
+
+from fastapi.templating import Jinja2Templates
+
+from . import db as database
+from .db import AUDIO_DIR, db
+from .naming import KIND_TITLE, make_label, parse_filename, sort_key
+
+HERE = Path(__file__).parent
+templates = Jinja2Templates(directory=HERE / "templates")
+TOOLS = []  # (url, icon, titel, beschreibung) – erscheinen auf der Startseite unter "Werkzeuge"
+
+
+def register_tool(url, icon, title, text=""):
+    TOOLS.append((url, icon, title, text))
+
+
+def render(request, name, **ctx):
+    with db() as c:
+        ctx["settings"] = database.get_settings(c)
+    return templates.TemplateResponse(request, name, ctx)
+
+
+def base_url(request, settings):
+    b = (settings.get("base_url") or "").strip().rstrip("/")
+    return b or str(request.base_url).rstrip("/")
+
+
+def tag_url(request, settings, token):
+    return f"{base_url(request, settings)}/t/{token}"
+
+
+def sounds_sorted(c):
+    return sorted(c.execute("SELECT * FROM sounds").fetchall(), key=sort_key)
+
+
+def new_token(c):
+    while True:
+        t = secrets.token_urlsafe(6).replace("_", "x").replace("-", "y")
+        if not c.execute("SELECT 1 FROM tags WHERE token=?", (t,)).fetchone():
+            return t
+
+
+def import_audio(c, filename, data: bytes):
+    filename = Path(filename).name
+    if not filename.lower().endswith((".mp3", ".wav", ".ogg", ".m4a")):
+        return None
+    safe = re.sub(r"[^\w.\-äöüÄÖÜß]", "_", filename)
+    (AUDIO_DIR / safe).write_bytes(data)
+    kind, name, num = parse_filename(filename)
+    label = make_label(kind, name, num, filename)
+    c.execute(
+        "INSERT INTO sounds(filename,kind,name,number,label) VALUES(?,?,?,?,?) "
+        "ON CONFLICT(filename) DO UPDATE SET kind=excluded.kind,name=excluded.name,number=excluded.number,label=excluded.label",
+        (safe, kind, name, num, label))
+    return label
+
+
+def tag_rows(c):
+    return c.execute("""
+        SELECT t.*, s.label AS sound_label, s.kind AS sound_kind,
+               (SELECT COUNT(*) FROM plays p WHERE p.token=t.token) AS plays,
+               (SELECT MAX(ts) FROM plays p WHERE p.token=t.token) AS last_played
+        FROM tags t LEFT JOIN sounds s ON s.id=t.sound_id ORDER BY t.created DESC, t.rowid DESC""").fetchall()
+
+
+def status(t):
+    if t["plays"]:
+        return "abgespielt"
+    if t["sound_id"]:
+        return "zugeordnet" if t["written_at"] else "zugeordnet (nicht geschrieben)"
+    return "geschrieben" if t["written_at"] else "angelegt"
+
+
+templates.env.globals["status"] = status
+templates.env.globals["KIND_TITLE"] = KIND_TITLE
+
+
+def output_for(request, settings):
+    dev = request.cookies.get("wz_ausgabe")
+    return dev if dev in ("handy", "server") else settings["output"]
+
+
+templates.env.globals["tools"] = TOOLS

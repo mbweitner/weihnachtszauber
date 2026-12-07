@@ -10,18 +10,28 @@ import segno
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
 from . import db as database
 from . import player
 from .pdf import NameStyle, list_fonts, make_pdf, make_preview
 from .db import AUDIO_DIR, db
-from .naming import KIND_TITLE, make_label, parse_filename, sort_key
+from .common import (base_url, import_audio, new_token, output_for, register_tool, render, sounds_sorted, status, tag_rows,
+                     tag_url, templates)
+from .naming import KIND_TITLE, sort_key
 
 HERE = Path(__file__).parent
 app = FastAPI(title="Weihnachtszauber")
+def _include_features():
+    import importlib
+    import pkgutil
+    from . import features
+    for m in pkgutil.iter_modules(features.__path__):
+        mod = importlib.import_module(f"{features.__name__}.{m.name}")
+        if hasattr(mod, "router"):
+            app.include_router(mod.router)
+
+
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
-templates = Jinja2Templates(directory=HERE / "templates")
 
 
 def lan_address():
@@ -52,73 +62,6 @@ def _startup():
     except Exception:
         pass
     print("\n(Diese Adresse steht auch unter " + addr + "/verbinden)\n")
-
-
-# ---------- Hilfsfunktionen ----------
-def render(request, name, **ctx):
-    with db() as c:
-        ctx["settings"] = database.get_settings(c)
-    return templates.TemplateResponse(request, name, ctx)
-
-
-def base_url(request, settings):
-    b = (settings.get("base_url") or "").strip().rstrip("/")
-    return b or str(request.base_url).rstrip("/")
-
-
-def tag_url(request, settings, token):
-    return f"{base_url(request, settings)}/t/{token}"
-
-
-def sounds_sorted(c):
-    return sorted(c.execute("SELECT * FROM sounds").fetchall(), key=sort_key)
-
-
-def new_token(c):
-    while True:
-        t = secrets.token_urlsafe(6).replace("_", "x").replace("-", "y")
-        if not c.execute("SELECT 1 FROM tags WHERE token=?", (t,)).fetchone():
-            return t
-
-
-def import_audio(c, filename, data: bytes):
-    filename = Path(filename).name
-    if not filename.lower().endswith((".mp3", ".wav", ".ogg", ".m4a")):
-        return None
-    safe = re.sub(r"[^\w.\-äöüÄÖÜß]", "_", filename)
-    (AUDIO_DIR / safe).write_bytes(data)
-    kind, name, num = parse_filename(filename)
-    label = make_label(kind, name, num, filename)
-    c.execute(
-        "INSERT INTO sounds(filename,kind,name,number,label) VALUES(?,?,?,?,?) "
-        "ON CONFLICT(filename) DO UPDATE SET kind=excluded.kind,name=excluded.name,number=excluded.number,label=excluded.label",
-        (safe, kind, name, num, label))
-    return label
-
-
-def tag_rows(c):
-    return c.execute("""
-        SELECT t.*, s.label AS sound_label, s.kind AS sound_kind,
-               (SELECT COUNT(*) FROM plays p WHERE p.token=t.token) AS plays,
-               (SELECT MAX(ts) FROM plays p WHERE p.token=t.token) AS last_played
-        FROM tags t LEFT JOIN sounds s ON s.id=t.sound_id ORDER BY t.created DESC, t.rowid DESC""").fetchall()
-
-
-def status(t):
-    if t["plays"]:
-        return "abgespielt"
-    if t["sound_id"]:
-        return "zugeordnet" if t["written_at"] else "zugeordnet (nicht geschrieben)"
-    return "geschrieben" if t["written_at"] else "angelegt"
-
-
-templates.env.globals["status"] = status
-templates.env.globals["KIND_TITLE"] = KIND_TITLE
-
-
-def output_for(request, settings):
-    dev = request.cookies.get("wz_ausgabe")
-    return dev if dev in ("handy", "server") else settings["output"]
 
 
 # ---------- Seiten ----------
@@ -515,3 +458,6 @@ async def pdf_preview(request: Request):
     except Exception as e:
         raise HTTPException(400, f"Vorschau nicht möglich: {e}")
     return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+_include_features()

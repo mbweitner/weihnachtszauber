@@ -1,22 +1,4 @@
-import importlib
-import os
-
-import pytest
-from fastapi.testclient import TestClient
-
-
-@pytest.fixture()
-def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("WZ_DATA", str(tmp_path))
-    import app.db, app.main
-    importlib.reload(app.db); importlib.reload(app.main)
-    with TestClient(app.main.app) as c:
-        yield c
-
-
-def upload(client, names):
-    files = [("files", (n, b"ID3fake", "audio/mpeg")) for n in names]
-    return client.post("/sounds/import", files=files, follow_redirects=False)
+from helpers import upload
 
 
 def test_parse():
