@@ -1,0 +1,29 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Weihnachtszauber</title><link rel="stylesheet" href="{{ base }}/assets/style.css"></head>
+<body><main><div class="play">
+<h1>🎄</h1>
+<div id="locked" hidden><h2>Noch ein bisschen Geduld!</h2><p>Dieses Geschenk spricht erst am <b id="ud"></b>.</p></div>
+<div id="player" hidden>
+  <audio id="a" preload="auto"></audio>
+  <button class="playbtn" id="b">▶ Abspielen</button>
+  <p id="err" class="notice err" hidden>Der Ton lässt sich gerade nicht abspielen. Bitte tippe noch einmal auf „Abspielen“ oder lade die Seite neu.</p>
+  <div class="ctl"><button id="pause" disabled>⏸ Pause</button><button id="stop" disabled>⏹ Stopp</button></div>
+</div>
+</div></main>
+<script>
+const Q={{ queue_json|safe }}, UNLOCK={{ unlock|tojson }}, KEY='wz_seen_{{ token }}', GREET={{ 'true' if has_greeting else 'false' }};
+const $=id=>document.getElementById(id), a=$('a');
+if(UNLOCK && new Date()<new Date(UNLOCK+'T00:00:00')){const p=UNLOCK.split('-');$('ud').textContent=p[2]+'.'+p[1]+'.'+p[0];$('locked').hidden=false}
+else{$('player').hidden=false;
+  // Begrüßung nur beim ersten Mal (merkt sich der Browser des Beschenkten)
+  let queue=Q.slice(); if(GREET && localStorage.getItem(KEY)) queue=queue.slice(1);
+  let qi=0;a.src=queue[0];
+  a.addEventListener('ended',()=>{if(qi<queue.length-1){qi++;a.src=queue[qi];a.play()}});
+  const sync=()=>{$('pause').disabled=$('stop').disabled=a.paused&&a.currentTime==0;$('pause').textContent=(a.paused&&a.currentTime>0&&!a.ended)?'▶ Weiter':'⏸ Pause'};
+  ['play','pause','ended','timeupdate'].forEach(e=>a.addEventListener(e,sync));
+  a.addEventListener('error',()=>$('err').hidden=false);
+  $('b').onclick=()=>{$('err').hidden=true;if(qi){qi=0;a.src=queue[0]}a.currentTime=0;const pr=a.play();if(pr&&pr.catch)pr.catch(()=>$('err').hidden=false);try{localStorage.setItem(KEY,'1')}catch(e){}};
+  $('pause').onclick=()=>a.paused?a.play():a.pause();
+  $('stop').onclick=()=>{a.pause();a.currentTime=0;sync()};
+}
+</script></body></html>

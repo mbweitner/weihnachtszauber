@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}Statischer Export{% endblock %}{% block body %}
+<h1>Statischer Export</h1>
+<p class="muted">Für Geschenke außerhalb des Heimnetzes: Alle Sticker-Seiten und Sounds als ZIP, das auf jedem Webspace mit HTTPS liegen kann (GitHub Pages, Netlify, eigener Server …). Dann braucht es deinen PC nicht mehr.</p>
+<div class="card"><b>{{ n }} Sticker mit Sound</b> werden exportiert.
+  {% if not settings.base_url %}<div class="notice err" style="margin-top:.6rem">Die „Adresse des Servers“ ist noch nicht gesetzt. Sie muss die spätere Adresse des Webspace sein (z. B. <code>https://weihnachten.example.org</code>) und steht fest auf den Stickern. <a href="/einstellungen">Einstellungen</a></div>
+  {% else %}<p>Die Seiten werden gebaut für: <code>{{ settings.base_url }}</code></p>{% endif %}
+  <div class="notice">⚠ Wer den Link eines Stickers kennt, kann die Sprachnachricht abrufen (die Token sind zufällig, aber nicht geheim). Die Dateinamen im Export sind neutral, ohne Namen. Statistik, Protokoll und PC-Lautsprecher gibt es im Export nicht.</div>
+  <a class="btn primary big" href="/statisch.zip">⬇ ZIP erzeugen und herunterladen</a></div>
+<p class="muted">Der Export ist ein Schnappschuss. Nach Änderungen neu erzeugen und hochladen. Auch per Konsole: <code>python -m app.features.statisch ziel.zip</code>.</p>
+{% endblock %}
