@@ -58,7 +58,9 @@ def page(request: Request, msg: str = ""):
     a = analyse(cur)
     goal = a["configured"] or (a["groups"][0]["origin"] if a["groups"] else cur)
     ziel = json.dumps({"url": cur}, indent=2)
-    return render(request, "umziehen.html", a=a, goal=goal, ziel=ziel, msg=msg, android=ANDROID)
+    from . import weiterleiten
+    return render(request, "umziehen.html", a=a, goal=goal, ziel=ziel, msg=msg, android=ANDROID, forward=weiterleiten.enabled(),
+                  peers=weiterleiten.current_peers(), me=weiterleiten.INSTANCE)
 
 
 @router.post("/umziehen/adresse-uebernehmen")

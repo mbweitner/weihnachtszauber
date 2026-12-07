@@ -55,6 +55,24 @@
 {% endfor %}
 {% endif %}
 
+<h2>Was funktioniert wann? (ehrlich)</h2>
+<div class="card">
+  <table style="width:100%;border-collapse:collapse;font-size:.95rem">
+    <tr><th align="left">Scannt …</th><th align="left">Laptop (alte IP) läuft</th><th align="left">Laptop aus, Handy-Server läuft</th></tr>
+    <tr><td>Handy <b>mit der App</b>, App im Vordergrund</td><td>✅ App löst den Token lokal auf (Adresse egal)</td><td>✅ ebenso</td></tr>
+    <tr><td>Handy <b>mit der App</b>, App im Hintergrund</td><td>⚠ Android fragt ggf. „Öffnen mit …“ (App wählen) – ab Android 12 kann es trotzdem im Browser landen</td><td>⚠ wie links; im Browser: nur mit gleicher IP</td></tr>
+    <tr><td>iPhone / fremdes Handy <b>ohne App</b></td><td>✅ Laptop antwortet (oder leitet per „Weiterleiten“ ans Handy)</td><td>❌ nur mit gleicher IP wie oben (Weg 3a)</td></tr>
+  </table>
+  <p class="muted">Eine Adresse, die auf dem Chip steht, kann kein anderes Gerät „abfangen“: Ohne Gerät mit dieser IP im WLAN gibt es für Handys ohne App keine Antwort. Das lässt sich per Software nicht umgehen.</p>
+</div>
+
+<h2>Weiterleiten im WLAN (Broadcast)</h2>
+<div class="card">
+  <p>Alle Server melden sich alle 10 Sekunden im WLAN (<code>UDP 48765</code>). Ist hier „Weiterleiten“ an, schickt dieser Server Sticker-Aufrufe an einen <b>anderen</b> gemeldeten Server (z. B. das Handy) weiter, solange der sich meldet – sonst antwortet er selbst. Sinnvoll auf dem <b>Laptop</b> (alte Adresse auf den Stickern), wenn das Handy die aktuelle Datenbank hat. Nur Adressen im privaten Netz werden akzeptiert.</p>
+  <form method="post" action="/umziehen/weiterleiten"><label class="check"><input type="checkbox" name="forward" value="1" {{ 'checked' if forward }}> <span>Weiterleiten an anderen Server im WLAN</span></label><button>Speichern</button></form>
+  <p class="muted">Dieser Server (Kennung <code>{{ me }}</code>). Gerade gemeldet: {% if peers %}{% for i,u,age in peers %}<span class="tok">{{ u }}</span> (vor {{ age }} s){% if not loop.last %}, {% endif %}{% endfor %}{% else %}niemand{% endif %}</p>
+</div>
+
 <h2>3b. Für künftige Sticker: Weiterleitung statt fester IP (optional)</h2>
 <div class="card">
   <p>Wer sich das Umstellen ganz sparen will, beschreibt <b>neue</b> Sticker mit einer festen Adresse, die nie wechselt, z. B. einer GitHub-Pages-Seite des Repositorys (<code>https://&lt;benutzer&gt;.github.io/weihnachtszauber</code>). Sie leitet auf die jeweils aktuelle Server-Adresse weiter, geändert wird nur eine Zeile in <code>docs/ziel.json</code>. Das geht nur im Heimnetz (die Zieladresse ist privat), und es muss in den Repository-Einstellungen unter <i>Pages</i> der Ordner <code>/docs</code> von <code>main</code> freigeschaltet sein (bei kostenlosen Konten nur für öffentliche Repositorys).</p>

@@ -28,6 +28,20 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Sticker mit beliebiger (auch alter) Adresse …/t/<Token>: Die App löst den Token lokal auf, egal welche IP auf dem Chip steht.
+                 NDEF_DISCOVERED hat beim Antippen Vorrang vor dem Browser; VIEW (ohne BROWSABLE) als Zusatz. -->
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="http" android:host="*" android:pathPrefix="/t/" />
+                <data android:scheme="https" android:host="*" android:pathPrefix="/t/" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="http" android:host="*" android:pathPrefix="/t/" />
+                <data android:scheme="https" android:host="*" android:pathPrefix="/t/" />
+            </intent-filter>
         </activity>
 
         <service

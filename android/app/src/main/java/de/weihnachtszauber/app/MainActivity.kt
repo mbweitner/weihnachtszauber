@@ -20,6 +20,8 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var nfc: NfcBridge
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var serverReady = false
+    private var pendingPath: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,7 +30,10 @@ class MainActivity : Activity() {
 
         web = WebView(this)
         setContentView(FrameLayout(this).apply { addView(web, ViewGroup.LayoutParams(-1, -1)) })
-        nfc = NfcBridge(this, web)
+        nfc = NfcBridge(this, web) { token ->
+            // Seiten, auf denen Sticker gerade bewusst gelesen/beschrieben werden, nicht verlassen
+            runOnUiThread { if (web.url?.contains("/schreiben") != true) openToken(token) }
+        }
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -66,11 +71,31 @@ class MainActivity : Activity() {
         Thread {
             // warten, bis der Server antwortet (Python-Start dauert beim ersten Mal einige Sekunden)
             repeat(120) {
-                try { Socket("127.0.0.1", Config.PORT).close(); runOnUiThread { web.loadUrl(Config.LOCAL_URL) }; return@Thread }
+                try { Socket("127.0.0.1", Config.PORT).close(); runOnUiThread { serverReady = true; web.loadUrl(Config.LOCAL_URL + (pendingPath ?: "")); pendingPath = null }; return@Thread }
                 catch (_: Exception) { Thread.sleep(500) }
             }
             runOnUiThread { web.loadUrl(Config.LOCAL_URL) }
         }.start()
+        handleIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    /** Sticker-URL (…/t/<Token>, beliebiger Host) → Token lokal öffnen, unabhängig von der IP auf dem Chip. */
+    private fun handleIntent(i: Intent?) {
+        val u = i?.data ?: return
+        val seg = u.pathSegments
+        if (seg.size >= 2 && seg[0] == "t") openToken(seg[1])
+    }
+
+    private fun openToken(token: String) {
+        if (!token.matches(Regex("[A-Za-z0-9]+"))) return
+        val path = "t/$token"
+        if (serverReady) web.loadUrl(Config.LOCAL_URL + path) else pendingPath = path
     }
 
     private fun download(url: String, cd: String?, mime: String?) {

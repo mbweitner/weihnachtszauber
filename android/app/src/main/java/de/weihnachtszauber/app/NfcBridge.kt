@@ -20,7 +20,7 @@ import java.nio.charset.Charset
  * Brücke zwischen Web (static/nfc-android.js, "WZNative") und der nativen Android-NFC-API.
  * Ersetzt Web NFC: kein HTTPS und kein Zertifikat nötig.
  */
-class NfcBridge(private val activity: Activity, private val web: WebView) {
+class NfcBridge(private val activity: Activity, private val web: WebView, private val onToken: (String) -> Unit = {}) {
     private val adapter: NfcAdapter? = NfcAdapter.getDefaultAdapter(activity)
     @Volatile private var scanning = false
     @Volatile private var writeId: Int = -1
@@ -95,7 +95,24 @@ class NfcBridge(private val activity: Activity, private val web: WebView) {
             }
         } else if (scanning) {
             readTag(tag)
+        } else {
+            openScanned(tag)
         }
+    }
+
+    /** App im Vordergrund, kein Lesen/Schreiben aktiv: Sticker mit …/t/<Token> öffnet den Token lokal (Host der URL egal). */
+    private fun openScanned(tag: Tag) {
+        val ndef = Ndef.get(tag) ?: return
+        try {
+            ndef.connect()
+            val rec = (ndef.ndefMessage ?: ndef.cachedNdefMessage)?.records?.firstNotNullOfOrNull { it.toUri() } ?: return
+            val seg = rec.pathSegments
+            if (seg.size >= 2 && seg[0] == "t") {
+                buzz()
+                onToken(seg[1])
+            }
+        } catch (_: Exception) {
+        } finally { runCatching { ndef.close() } }
     }
 
     private class ReadOnlyException : Exception()

@@ -55,6 +55,8 @@ def qr_svg(text):
 @app.on_event("startup")
 def _startup():
     database.init()
+    from .features import weiterleiten
+    weiterleiten.start()
     addr = lan_address()
     print("\n🎄 Weihnachtszauber läuft. Adresse für das Handy:\n\n    " + addr + "\n")
     try:
@@ -214,7 +216,12 @@ def settings_save(base_url: str = Form(""), output: str = Form("handy"), player_
 
 # ---------- Abspielseite ----------
 @app.get("/t/{token}", response_class=HTMLResponse)
-def play_page(request: Request, token: str, admin: str = ""):
+def play_page(request: Request, token: str, admin: str = "", via: str = ""):
+    if not admin:
+        from .features.weiterleiten import maybe_redirect
+        r = maybe_redirect(token, via)
+        if r:
+            return r
     with db() as c:
         t = c.execute("SELECT t.*, s.label, s.filename, s.kind AS sound_kind, s.name AS sound_name FROM tags t LEFT JOIN sounds s ON s.id=t.sound_id WHERE token=?", (token,)).fetchone()
         s = database.get_settings(c)

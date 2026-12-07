@@ -1,7 +1,10 @@
+import os
 import sys
 
 import pytest
 from fastapi.testclient import TestClient
+
+os.environ["WZ_NO_BROADCAST"] = "1"  # Tests öffnen keine UDP-Sockets
 
 
 @pytest.fixture()

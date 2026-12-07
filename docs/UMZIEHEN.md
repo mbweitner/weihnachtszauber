@@ -17,6 +17,16 @@ Auf jedem NFC-Sticker steht fest eine Adresse, z. B. `http://192.168.178.50:8000
 5. App öffnen → *Server umziehen* zeigt „✅ passt“. Testscan eines Stickers.
 6. Zurück zum Laptop: statische IP am Handy wieder auf „DHCP“ stellen, Laptop mit Datensicherung vom Handy aktualisieren.
 
+### Was ist wann abgedeckt? (ehrlich)
+| Scannt … | Laptop mit alter IP läuft | Laptop aus, nur Handy-Server |
+|---|---|---|
+| Handy **mit der App**, App vorne | ✅ App löst den Token lokal auf, IP egal | ✅ ebenso |
+| Handy **mit der App**, App im Hintergrund | ⚠ App meldet sich für `…/t/*` (NDEF-Intent, Host egal) und sollte direkt öffnen; unsicher, je nach Android-Version/Hersteller landet es im Browser | ⚠ wie links, im Browser nur mit gleicher IP |
+| iPhone / fremdes Handy **ohne App** | ✅ Laptop antwortet, oder leitet per „Weiterleiten“ ans Handy | ❌ nur mit gleicher IP (Weg oben) |
+
+* **Lokale Auflösung (nur App):** Die App hat die Datenbank (per Sicherung) und braucht die Adresse auf dem Chip nicht. Das gilt nur für Handys, auf denen die App mit der Sicherung läuft, also in der Praxis dein Handy.
+* **Broadcast-Weiterleitung:** Alle Server melden sich per UDP-Broadcast (Port 48765) im WLAN. Mit „Weiterleiten“ (Seite *Server umziehen*) schickt der Laptop Sticker-Aufrufe an das gemeldete Handy. Nur nützlich, solange der Laptop läuft und das Handy die aktuelle Datenbank hat. Es gibt keinen Weg, die alte IP ohne ein Gerät mit dieser IP zu beantworten; dafür braucht es die feste IP.
+
 ### Grenzen
 * **Port** muss gleich sein (App: immer 8000). Sticker mit `:8443`/https kann nur der PC-Server (mit Zertifikat) bedienen.
 * Sticker mit **https** brauchen ein Zertifikat, das die Android-App nicht hat.
