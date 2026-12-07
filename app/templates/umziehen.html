@@ -1,0 +1,66 @@
+{% extends "base.html" %}{% block title %}Server umziehen{% endblock %}{% block body %}
+<h1>🚚 Server umziehen</h1>
+<p class="muted">Auf jedem Sticker steht <b>fest</b> eine Adresse wie <code>http://192.168.178.50:8000/t/…</code>. Beim Wechsel von Laptop zu Handy (oder zurück) bleiben die Token erhalten – nur diese Adresse muss wieder auf den laufenden Server zeigen. Sticker müssen dafür <b>nicht</b> neu beschrieben werden.</p>
+{% if msg %}<div class="notice ok">{{ msg }}</div>{% endif %}
+
+<h2>1. Sicherung mitnehmen</h2>
+<div class="card">
+  <p>Auf dem <b>alten</b> Server: <a class="btn primary" href="/sicherung.zip">⬇ Sicherung herunterladen</a> (Datenbank mit allen Token, Zuordnungen, Statistik, Einstellungen + Sounds).</p>
+  <p>Auf dem <b>neuen</b> Server: <a href="/sicherung">Datensicherung → Importieren</a> und die ZIP einspielen. Auf das Handy kommt die Datei per Kabel, Cloud oder Messenger, in der App über „Datei wählen“.</p>
+  <p class="muted">Die Token stehen in der Sicherung, deshalb erkennt der neue Server jeden Sticker sofort.</p>
+</div>
+
+<h2>2. Adresse der Sticker prüfen</h2>
+<div class="card">
+  <p>Dieser Server ist erreichbar unter: <b class="tok">{{ a.current }}</b></p>
+  {% if a.total == 0 %}
+    <p class="muted">Noch keine Sticker angelegt.</p>
+  {% else %}
+  <table style="width:100%;border-collapse:collapse">
+    {% for g in a.groups %}
+    <tr><td><span class="tok">{{ g.origin }}</span></td><td>{{ g.count }} Sticker</td>
+      <td>{% if g.ok %}✅ passt{% else %}⚠ stimmt <b>nicht</b> mit diesem Server überein{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  {% if a.unknown %}<p class="muted">{{ a.unknown }} Sticker ohne gespeicherte Adresse (vor dieser Funktion angelegt). Gilt vermutlich die Adresse oben: <span class="tok">{{ goal }}</span>.</p>{% endif %}
+  {% endif %}
+  <p>Einstellung „Adresse des Servers“ (kommt auf neue Sticker): <b class="tok">{{ a.configured or '– leer –' }}</b></p>
+  {% if a.groups and a.configured != a.groups[0].origin %}
+  <form method="post" action="/umziehen/adresse-uebernehmen"><button class="primary">Adresse der vorhandenen Sticker übernehmen ({{ a.groups[0].origin }})</button></form>
+  {% endif %}
+</div>
+
+{% if a.problem %}
+<div class="notice err"><b>Die schon beschriebenen Sticker erreichen diesen Server gerade nicht.</b> Die Adresse auf dem Chip lässt sich nicht aus der Ferne ändern. Es gibt zwei Wege:</div>
+<h2>3a. Der neue Server übernimmt die alte Adresse (kein Neubeschreiben)</h2>
+{% for g in a.groups if not g.ok %}
+<div class="card">
+  <p>Ziel: Dieser Server muss unter <span class="tok">{{ g.origin }}</span> antworten.</p>
+  <ol>
+    {% if g.https %}<li><b>Achtung:</b> Diese Sticker verwenden <b>https</b>. Das kann nur der PC-Server mit seinem Zertifikat bedienen, nicht die Android-App. Sticker mit https müssten neu beschrieben werden, oder der Laptop bleibt der Server.</li>
+    {% else %}
+    {% if not g.same_port %}<li>Der Port stimmt nicht (Sticker: <b>{{ g.port }}</b>, hier: <b>{{ a.current.rsplit(':',1)[1] }}</b>). {% if android %}Die App nutzt immer Port 8000 – passt der alte Port nicht, hilft nur der Laptop-Server oder Neubeschreiben.{% else %}Starte den Server mit <code>PORT={{ g.port }} ./start.sh</code>.{% endif %}</li>{% endif %}
+    {% if not g.same_host %}
+    <li><b>Die alte IP <code>{{ g.host }}</code> auf diesem Gerät einstellen</b> – der alte Server darf dann <b>nicht</b> gleichzeitig im WLAN sein:
+      <ul>
+        <li><b>Handy:</b> Einstellungen → WLAN → (heimisches WLAN antippen/Zahnrad) → Erweitert/IP-Einstellungen → <b>Statisch</b>: IP-Adresse <code>{{ g.host }}</code>, Gateway = Adresse des Routers (z. B. <code>{{ g.host.rsplit('.',1)[0] }}.1</code>), DNS wie Gateway, Präfixlänge 24. „Private/zufällige MAC“ für dieses WLAN ausschalten.</li>
+        <li><b>Neuer PC:</b> im Router dem PC die IP <code>{{ g.host }}</code> reservieren (der alte Rechner gibt sie frei).</li>
+        <li>Router: die IP <code>{{ g.host }}</code> aus dem automatischen Vergabebereich nehmen oder dem Laptop per DHCP-Reservierung fest zuweisen. Sonst vergibt der Router sie womöglich an ein anderes Gerät.</li>
+      </ul></li>
+    {% endif %}
+    <li>Server (App) öffnen: <b>Server umziehen</b> zeigt dann ✅ „passt“.</li>
+    {% endif %}
+  </ol>
+</div>
+{% endfor %}
+{% endif %}
+
+<h2>3b. Für künftige Sticker: Weiterleitung statt fester IP (optional)</h2>
+<div class="card">
+  <p>Wer sich das Umstellen ganz sparen will, beschreibt <b>neue</b> Sticker mit einer festen Adresse, die nie wechselt, z. B. einer GitHub-Pages-Seite des Repositorys (<code>https://&lt;benutzer&gt;.github.io/weihnachtszauber</code>). Sie leitet auf die jeweils aktuelle Server-Adresse weiter, geändert wird nur eine Zeile in <code>docs/ziel.json</code>. Das geht nur im Heimnetz (die Zieladresse ist privat), und es muss in den Repository-Einstellungen unter <i>Pages</i> der Ordner <code>/docs</code> von <code>main</code> freigeschaltet sein (bei kostenlosen Konten nur für öffentliche Repositorys).</p>
+  <p>Aktuelle <code>docs/ziel.json</code> für diesen Server:</p>
+  <pre class="tok" style="white-space:pre-wrap">{{ ziel }}</pre>
+  <p class="muted">Danach in <a href="/einstellungen">Einstellungen</a> „Adresse des Servers“ auf die Pages-Adresse stellen und neue Sticker beschreiben. Bereits beschriebene Sticker behalten ihre alte Adresse (Weg 3a).</p>
+</div>
+<p class="muted">Ausführliche Anleitung: <code>docs/UMZIEHEN.md</code> im Repository.</p>
+{% endblock %}

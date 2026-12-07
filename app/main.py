@@ -321,8 +321,8 @@ async def api_create_tag(request: Request):
         recipient = (body.get("recipient") or "").strip()
         if not recipient and sid:  # Standard: Name aus dem Sound (z. B. "Lian")
             recipient = c.execute("SELECT name FROM sounds WHERE id=?", (sid,)).fetchone()["name"] or ""
-        c.execute("INSERT INTO tags(token,sound_id,note,gift,recipient,no) VALUES(?,?,?,?,?,(SELECT COALESCE(MAX(no),0)+1 FROM tags))",
-                  (token, sid, body.get("note", ""), (body.get("gift") or "").strip(), recipient))
+        c.execute("INSERT INTO tags(token,sound_id,note,gift,recipient,url,no) VALUES(?,?,?,?,?,?,(SELECT COALESCE(MAX(no),0)+1 FROM tags))",
+                  (token, sid, body.get("note", ""), (body.get("gift") or "").strip(), recipient, tag_url(request, s, token)))
         label = c.execute("SELECT label FROM sounds WHERE id=?", (sid,)).fetchone() if sid else None
     return {"token": token, "url": tag_url(request, s, token), "label": label["label"] if label else None}
 

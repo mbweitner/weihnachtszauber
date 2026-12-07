@@ -39,6 +39,7 @@ MIGRATIONS = [
     ("sounds", "normalized", "INTEGER DEFAULT 0"),  # Lautstärke angeglichen
     ("sounds", "sha1", "TEXT"),  # Prüfsumme zum Erkennen doppelter Dateien
     ("tags", "no", "INTEGER"),  # laufende Sticker-Nummer
+    ("tags", "url", "TEXT DEFAULT ''"),  # Adresse, die beim Anlegen auf den Sticker kam (für "Server umziehen")
     ("tags", "unlock_date", "TEXT"),  # Abspiel-Sperre: frühestens ab diesem Tag (YYYY-MM-DD)
 ]
 

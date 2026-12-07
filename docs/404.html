@@ -1,0 +1,20 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weihnachtszauber</title>
+<style>body{font-family:system-ui,sans-serif;text-align:center;padding:2rem;color:#1f5a3f}a{color:#1f5a3f}</style></head><body>
+<h1>🎄</h1><p id="m">Einen Moment, dein Geschenk wird geöffnet …</p>
+<script>
+/* Weiterleitung: /<repo>/t/<TOKEN> → <ziel.json: url>/t/<TOKEN>. Nur der Eintrag in ziel.json ändert sich, wenn der Server umzieht. */
+(async () => {
+  const m = location.pathname.match(/\/t\/([A-Za-z0-9]+)\/?$/);
+  const base = location.pathname.slice(0, m ? m.index : location.pathname.lastIndexOf('/') + 1).replace(/\/?$/, '/');
+  if (!m) { document.getElementById('m').textContent = 'Dieser Link ist unvollständig.'; return; }
+  try {
+    const z = await (await fetch(base + 'ziel.json', { cache: 'no-store' })).json();
+    const target = z.url.replace(/\/$/, '') + '/t/' + m[1];
+    document.getElementById('m').innerHTML = 'Weiter zu <a href="' + target + '">deinem Geschenk</a> …';
+    location.replace(target);
+  } catch (e) {
+    document.getElementById('m').textContent = 'Der Weihnachtszauber-Server ist gerade nicht erreichbar. Bitte noch einmal versuchen, wenn du zu Hause im WLAN bist.';
+  }
+})();
+</script></body></html>

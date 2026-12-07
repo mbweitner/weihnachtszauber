@@ -31,6 +31,10 @@ Auf den Stickern steht die Adresse des Servers, z. B. `http://192.168.1.60:8000/
 
 Soll das Ganze zusätzlich außer Haus funktionieren, siehe den „Statischen Export“ in der Weboberfläche.
 
+## Vom Laptop aufs Handy umziehen (und zurück)
+
+Sticker, die der Laptop-Server beschrieben hat, tragen dessen Adresse. In der App (oder am Laptop) unter **🚚 Server umziehen**: Sicherung einspielen (Token bleiben erhalten), die Seite zeigt, ob die Sticker-Adresse zu diesem Server passt, und erklärt, welche feste IP das Handy dafür bekommen muss. Details: [docs/UMZIEHEN.md](../docs/UMZIEHEN.md).
+
 ## Selbst bauen
 
 ```bash
