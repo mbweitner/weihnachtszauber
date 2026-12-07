@@ -23,7 +23,7 @@
     </script>
   {% else %}
     {% if muted %}<p class="muted">🔇 Der Lautsprecher am PC ist stumm – der Ton läuft hier auf dem Handy.</p>{% endif %}
-    <audio id="a" src="/audio/{{ queue[0] if queue else tag.sound_id }}" preload="auto"></audio>
+    <audio id="a" src="/t/{{ token }}/a/{{ queue[0] if queue else tag.sound_id }}" preload="auto"></audio>
     <button class="playbtn" id="b">▶ Abspielen</button>
     <p id="playerr" class="notice err" hidden>Der Ton lässt sich gerade nicht abspielen. Bitte tippe noch einmal auf „Abspielen“ oder lade die Seite neu.</p>
     <div class="ctl"><button id="pause" disabled>⏸ Pause</button><button id="stop" disabled>⏹ Stopp</button></div>
@@ -32,8 +32,8 @@
     const sync=()=>{pb.disabled=sb.disabled=a.paused&&a.currentTime==0;pb.textContent=(a.paused&&a.currentTime>0&&!a.ended)?'▶ Weiter':'⏸ Pause'};
     ['play','pause','ended','timeupdate'].forEach(e=>a.addEventListener(e,sync));
     const Q={{ (queue or [tag.sound_id])|tojson }};let qi=0;
-    a.addEventListener('ended',()=>{if(qi<Q.length-1){qi++;a.src='/audio/'+Q[qi];a.play()}});
-    document.getElementById('b').onclick=()=>{if(qi){qi=0;a.src='/audio/'+Q[0]}a.currentTime=0;a.play();fetch('/t/{{ token }}/gespielt',{method:'POST',body:new URLSearchParams({via:'handy'})})};
+    a.addEventListener('ended',()=>{if(qi<Q.length-1){qi++;a.src='/t/{{ token }}/a/'+Q[qi];a.play()}});
+    document.getElementById('b').onclick=()=>{if(qi){qi=0;a.src='/t/{{ token }}/a/'+Q[0]}a.currentTime=0;a.play();fetch('/t/{{ token }}/gespielt',{method:'POST',body:new URLSearchParams({via:'handy'})})};
     pb.onclick=()=>a.paused?a.play():a.pause();
     const warn=document.getElementById('playerr');
     a.addEventListener('error',()=>{warn.hidden=false});
@@ -42,7 +42,7 @@
     </script>
   {% endif %}
 {% endif %}
-{% if tag and (admin or not tag.sound_id) %}
+{% if tag and not public and (admin or not tag.sound_id) %}
   <form method="post" action="/tags/{{ token }}/zuordnen" class="assign">
     <input type="hidden" name="next" value="/t/{{ token }}?admin=1">
     <label>Was liegt hinter diesem Sticker? {% if tag.label %}<small>(aktuell: {{ tag.label }})</small>{% endif %}</label>

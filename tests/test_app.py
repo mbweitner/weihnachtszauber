@@ -24,7 +24,7 @@ def test_flow(client):
     assert client.post("/api/tags", json={"sound_id": a, "allow_duplicate": True}).status_code == 200
     client.post(f"/api/tags/{r['token']}/geschrieben", json={"gesperrt": False})
     page = client.get(f"/t/{r['token']}")
-    assert "Abspielen" in page.text and "/audio/" in page.text
+    assert "Abspielen" in page.text and "/a/" in page.text
     assert client.post(f"/t/{r['token']}/gespielt", data={"via": "handy"}).json()["ok"]
     assert "abgespielt" in client.get("/tags").text
     assert client.get("/audio/1").status_code == 200

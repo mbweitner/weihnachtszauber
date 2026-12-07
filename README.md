@@ -14,6 +14,9 @@ Daten (Datenbank + MP3s) liegen in `data/` (anderer Ort: Umgebungsvariable `WZ_D
 
 **Feste Adresse:** Gib dem PC im Router eine DHCP-Reservierung (feste IP). Die Adresse wird auf die Sticker geschrieben; ändert sie sich, müssen alle neu beschrieben werden. `.local`-Namen funktionieren auf Android nicht überall, also besser die IP.
 
+## Öffentlich erreichbar (außerhalb des Heimnetzes)
+`scripts/oeffentlich.sh` richtet einen kostenlosen Tunnel ein (Tailscale Funnel), der nur die Abspielseiten ins Internet lässt. Anleitung und Sicherheitsüberblick: [docs/oeffentlich.md](docs/oeffentlich.md). **Die Adresse steht fest auf den Stickern; erst einrichten, dann beschreiben.**
+
 ## Ablauf
 
 1. **Einstellungen** (⚙): die *Adresse des Servers* eintragen, z. B. `https://192.168.1.50:8443`.
