@@ -46,7 +46,7 @@ def new_token(c):
             return t
 
 
-def import_audio(c, filename, data: bytes):
+def import_audio(c, filename, data: bytes, normalize=False):
     filename = Path(filename).name
     if not filename.lower().endswith((".mp3", ".wav", ".ogg", ".m4a")):
         return None
@@ -58,6 +58,12 @@ def import_audio(c, filename, data: bytes):
         "INSERT INTO sounds(filename,kind,name,number,label,sha1) VALUES(?,?,?,?,?,?) "
         "ON CONFLICT(filename) DO UPDATE SET kind=excluded.kind,name=excluded.name,number=excluded.number,label=excluded.label,sha1=excluded.sha1",
         (safe, kind, name, num, label, hashlib.sha1(data).hexdigest()))
+    if normalize:
+        from .features.lautstaerke import normalize_file
+        if normalize_file(AUDIO_DIR / safe):
+            c.execute("UPDATE sounds SET normalized=1 WHERE filename=?", (safe,))
+    else:
+        c.execute("UPDATE sounds SET normalized=0 WHERE filename=?", (safe,))
     return label
 
 

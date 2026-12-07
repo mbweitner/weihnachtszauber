@@ -4,9 +4,14 @@
 <details class="card"><summary><b>MP3-Dateien importieren</b></summary>
   <form method="post" action="/sounds/import" enctype="multipart/form-data">
     <label>Dateien auswählen (mehrere möglich)</label><input type="file" name="files" multiple accept="audio/*">
+    <label class="check"><input type="checkbox" name="normalize" class="nrm"> <span>Lautstärke angleichen (ffmpeg)</span></label>
     <p><button class="primary">Importieren</button></p></form>
   <form method="post" action="/sounds/import-ordner">
-    <label>Oder Ordner auf dem PC</label><input name="path" placeholder="/home/…/audio"><p><button>Ordner importieren</button></p></form>
+    <label>Oder Ordner auf dem PC</label><input name="path" placeholder="/home/…/audio">
+    <label class="check"><input type="checkbox" name="normalize" class="nrm"> <span>Lautstärke angleichen (ffmpeg)</span></label><p><button>Ordner importieren</button></p></form>
+  <div class="row" style="margin-top:.5rem"><form method="post" action="/sounds/angleichen" onsubmit="this.querySelector('button').textContent='Läuft …'"><button>🔊 Alle vorhandenen angleichen</button></form>
+    <form method="post" action="/sounds/originale" onsubmit="return confirm('Angeglichene Sounds auf die Originale zurücksetzen?')"><button class="ghost">↺ Originale wiederherstellen</button></form></div>
+  <small class="muted">Angleichen macht alle Zettel gleich laut (EBU R128, −16 LUFS). Originale bleiben in <code>data/audio_original/</code>. Braucht <code>ffmpeg</code>.</small>
   <small class="muted">Erkannt: <code>NAME_zettel_X.mp3</code>, <code>begruessung*.mp3</code>, <code>abschluss*.mp3</code>.</small>
 </details>
 <div class="sticky">
@@ -25,7 +30,7 @@
 <div class="card sound" data-id="{{ s.id }}" data-name="{{ s.name or '' }}" data-kind="{{ s.kind }}" data-num="{{ s.number if s.number is not none else '' }}" data-used="{{ s.used }}" data-text="{{ (s.label ~ ' ' ~ s.filename)|lower }}">
   <label class="pick"><input type="checkbox" aria-label="{{ s.label }} auswählen"></label>
   <div class="t"><b>{{ s.label }}</b>
-    <div><span class="badge {{ 'ok' if s.used==1 else ('warn' if s.used>1 else '') }}">{{ s.used }}× vergeben</span> <small class="muted">{{ s.filename }}</small></div></div>
+    <div><span class="badge {{ 'ok' if s.used==1 else ('warn' if s.used>1 else '') }}">{{ s.used }}× vergeben</span> <small class="muted">{{ s.filename }}{% if s.normalized %} · 🔊 angeglichen{% endif %}</small></div></div>
   <button class="ghost play" aria-label="Anhören">▶</button>
   <button class="ghost srv" aria-label="Am PC abspielen" title="Am PC abspielen">🔊</button>
   <form method="post" action="/sounds/{{ s.id }}/loeschen" onsubmit="return confirm('Sound „{{ s.label }}“ wirklich löschen?')"><button class="danger" aria-label="Löschen">✕</button></form>
@@ -34,6 +39,7 @@
 </div>
 <div class="selbar" id="selbar" hidden><span id="selcount"></span><button id="clear">Leeren</button><a class="btn" href="/schreiben">Auswahl zuordnen →</a></div>
 <script>
+document.querySelectorAll('.nrm').forEach(i=>{i.checked=localStorage.getItem('wz_nrm')==='1';i.onchange=()=>localStorage.setItem('wz_nrm',i.checked?'1':'0')});
 const $=id=>document.getElementById(id), cards=[...document.querySelectorAll('.sound')];
 const f={q:$('q'),name:$('fname'),kind:$('fkind'),num:$('fnum'),used:$('fused')};
 const params=new URLSearchParams(location.search);

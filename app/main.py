@@ -104,26 +104,30 @@ def sounds_page(request: Request, msg: str = ""):
 
 
 @app.post("/sounds/import")
-async def sounds_import(files: list[UploadFile] = File(...)):
+async def sounds_import(files: list[UploadFile] = File(...), normalize: str = Form("")):
     n = 0
+    from .features.lautstaerke import ffmpeg_ok
     with db() as c:
         for f in files:
-            if f.filename and import_audio(c, f.filename, await f.read()):
+            if f.filename and import_audio(c, f.filename, await f.read(), normalize=bool(normalize) and ffmpeg_ok()):
                 n += 1
-    return RedirectResponse(f"/sounds?msg={n}+Dateien+importiert", status_code=303)
+    warn = "" if not normalize or ffmpeg_ok() else ".+Lautstärke+NICHT+angeglichen:+ffmpeg+fehlt+(sudo+apt+install+ffmpeg)"
+    return RedirectResponse(f"/sounds?msg={n}+Dateien+importiert{warn}", status_code=303)
 
 
 @app.post("/sounds/import-ordner")
-def sounds_import_dir(path: str = Form(...)):
+def sounds_import_dir(path: str = Form(...), normalize: str = Form("")):
     d = Path(path).expanduser()
     if not d.is_dir():
         raise HTTPException(400, "Ordner nicht gefunden")
     n = 0
+    from .features.lautstaerke import ffmpeg_ok
     with db() as c:
         for f in sorted(d.iterdir()):
-            if f.is_file() and import_audio(c, f.name, f.read_bytes()):
+            if f.is_file() and import_audio(c, f.name, f.read_bytes(), normalize=bool(normalize) and ffmpeg_ok()):
                 n += 1
-    return RedirectResponse(f"/sounds?msg={n}+Dateien+importiert", status_code=303)
+    warn = "" if not normalize or ffmpeg_ok() else ".+Lautstärke+NICHT+angeglichen:+ffmpeg+fehlt+(sudo+apt+install+ffmpeg)"
+    return RedirectResponse(f"/sounds?msg={n}+Dateien+importiert{warn}", status_code=303)
 
 
 @app.post("/sounds/{sid}/loeschen")

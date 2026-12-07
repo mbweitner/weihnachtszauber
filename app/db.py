@@ -5,6 +5,7 @@ from pathlib import Path
 
 DATA_DIR = Path(os.environ.get("WZ_DATA", "data")).resolve()
 AUDIO_DIR = DATA_DIR / "audio"
+ORIGINAL_DIR = DATA_DIR / "audio_original"  # Kopien vor dem Angleichen
 DB_PATH = DATA_DIR / "weihnachtszauber.db"
 
 SCHEMA = """
@@ -35,6 +36,7 @@ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 MIGRATIONS = [
     ("tags", "gift", "TEXT DEFAULT ''"),
     ("tags", "recipient", "TEXT DEFAULT ''"),
+    ("sounds", "normalized", "INTEGER DEFAULT 0"),  # Lautstärke angeglichen
     ("sounds", "sha1", "TEXT"),  # Prüfsumme zum Erkennen doppelter Dateien
     ("tags", "no", "INTEGER"),  # laufende Sticker-Nummer
     ("tags", "unlock_date", "TEXT"),  # Abspiel-Sperre: frühestens ab diesem Tag (YYYY-MM-DD)
