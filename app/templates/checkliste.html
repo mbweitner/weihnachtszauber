@@ -1,0 +1,44 @@
+{% extends "base.html" %}{% block title %}Test-Checkliste{% endblock %}{% block body %}
+<h1>Test-Checkliste</h1>
+<p class="muted">Vor dem Verschenken einmal komplett durchgehen – am besten mit 2 bis 3 Test-Stickern. Mit ✅ markierte Punkte erkennt der Server selbst, die anderen hakst du ab (wird auf diesem Gerät gespeichert).</p>
+<div class="progress"><i id="bar"></i></div><p id="sum" class="muted" aria-live="polite"></p>
+{% macro step(id, title, auto, ok, body) %}
+<div class="card step" data-id="{{ id }}" data-auto="{{ 1 if auto else 0 }}" data-ok="{{ 1 if ok else 0 }}" style="margin-bottom:.8rem">
+  <label class="check" style="font-weight:700"><input type="checkbox" {{ 'checked disabled' if auto and ok }} {{ 'disabled' if auto and not ok }}> <span>{{ title }}</span></label>
+  <div class="st muted" style="margin-left:2.2rem">{{ body|safe }}</div></div>
+{% endmacro %}
+<h2>1. Server &amp; Zertifikat</h2>
+{{ step('sounds', 'Sounds importiert', true, h.sounds > 0, 'Aktuell ' ~ h.sounds ~ ' Sounds. → Tab „Sounds“.') }}
+{{ step('cert', 'HTTPS-Zertifikat erzeugt', true, h.cert, 'Skript: scripts/zertifikat.sh, danach ./start.sh. ' ~ ('Zertifikat gefunden.' if h.cert else 'Noch keins in certs/.')) }}
+{{ step('base', 'Feste Server-Adresse eingetragen', true, h.base_ok, 'Einstellungen → „Adresse des Servers“. Jetzt: ' ~ ((h.base_url|e) or 'leer') ~ ' · Erreichbar unter ' ~ h.lan ~ (' – Tipp: https verwenden.' if h.base_ok and not h.base_https else '')) }}
+<div class="card" style="margin-bottom:.8rem"><b>Dieser Browser</b><div id="browser" class="muted">prüfe …</div></div>
+<h2>2. Android: Sticker beschreiben</h2>
+{{ step('ca_android', 'CA-Zertifikat aufs Android-Handy installiert', false, false, 'Download unter /ca.crt (oder QR-Code auf „Verbinden“), dann Einstellungen → Sicherheit → Zertifikat installieren. Danach lädt https://… ohne Warnung. <a href="/verbinden">Zu „Verbinden“</a>') }}
+{{ step('write', 'Test-Sticker beschrieben', true, h.written > 0, 'Tab „Schreiben“ → 1 Sound wählen → „Los“. Beschrieben: ' ~ h.written ~ '.') }}
+{{ step('readback', 'Sticker zurücklesen funktioniert', false, false, 'Tab „Schreiben“ → „Sticker prüfen &amp; zurücksetzen“ → auslesen: Token und Sound werden angezeigt.') }}
+<h2>3. Sticker scannen</h2>
+{{ step('scan_android', 'Android: Sticker antippen öffnet die Seite', true, h.scanned > 0, 'Erster erfolgreicher Scan wird im <a href="/protokoll">Scan-Protokoll</a> sichtbar (Testmodus aus!). Bisher gescannte Sticker: ' ~ h.scanned ~ '.') }}
+{{ step('scan_iphone', 'iPhone: Sticker antippen öffnet die Seite (ab iPhone XS ohne App)', false, false, 'Handy oben ans iPhone halten, Benachrichtigung antippen, dann „Abspielen“ tippen. Bei https: CA auf dem iPhone installieren und vertrauen (README).') }}
+{{ step('play_phone', 'Ton läuft auf dem Handy', true, h.played > 0, 'Abgespielte Sticker: ' ~ h.played ~ '. Pause/Stopp ausprobieren.') }}
+<h2>4. Ton am PC (optional)</h2>
+{{ step('player', 'mpv oder ffplay installiert', true, h.player, h.player or 'sudo apt install mpv') }}
+{{ step('server_play', 'Test-Ton am PC gehört', false, false, 'Tab „Sounds“ → 🔊. ' ~ ('<button type="button" onclick="fetch(\'/sounds/' ~ h.first_sound ~ '/testen\',{method:\'POST\'}).then(()=>window.srvPoll&&srvPoll())">▶ Jetzt Test-Ton am PC</button>' if h.first_sound else 'Erst Sounds importieren.')) }}
+{{ step('bluetooth', 'Bluetooth-Lautsprecher gekoppelt und als Standard-Ausgabe gewählt', false, false, 'Ubuntu: Einstellungen → Bluetooth, danach Ton → Ausgabe. Einstellungen der App: Ausgabe „Am PC“.') }}
+<h2>5. Vor dem Verschenken</h2>
+{{ step('reset', 'Test-Sticker zurückgesetzt', false, false, 'Tab „Schreiben“ → „Sticker prüfen &amp; zurücksetzen“. Dann ist er wieder frei.') }}
+{{ step('check', 'Prüfung ohne Hinweise', false, false, '<a href="/pruefen">Prüfen</a>: keine doppelten Zettel, keine Sticker ohne Sound.') }}
+{{ step('lock', 'Abspiel-Sperre/Datum gesetzt (falls gewünscht)', false, false, 'Tab „Sticker“ → „Spielt erst ab“. Testmodus dafür vorher ausschalten.') }}
+{{ step('backup', 'Datensicherung erstellt', false, false, '<a href="/sicherung">Datensicherung</a> herunterladen und woanders ablegen – die Token auf den Stickern sind fest.') }}
+<script>
+const steps=[...document.querySelectorAll('.step')], key='wz_check';
+const saved=()=>{try{return JSON.parse(localStorage.getItem(key)||'{}')}catch(e){return {}}};
+function refresh(){const s=saved();let done=0;
+  steps.forEach(st=>{const cb=st.querySelector('input'),auto=st.dataset.auto=='1';let ok=auto?st.dataset.ok=='1':!!s[st.dataset.id];
+    if(!auto)cb.checked=ok;if(ok)done++;st.style.borderColor=ok?'var(--primary)':''});
+  document.getElementById('bar').style.width=(done/steps.length*100)+'%';document.getElementById('sum').textContent=done+' von '+steps.length+' Punkten erledigt'}
+steps.forEach(st=>{if(st.dataset.auto!='1')st.querySelector('input').onchange=e=>{const s=saved();s[st.dataset.id]=e.target.checked;localStorage.setItem(key,JSON.stringify(s));refresh()}});
+const nfc='NDEFReader' in window,sec=location.protocol=='https:';
+document.getElementById('browser').innerHTML=(sec?'✅ Verbindung ist https':'⚠ Diese Seite läuft über http – zum Beschreiben per Browser wird https gebraucht')+'<br>'+(nfc?'✅ Web NFC verfügbar (Android/Chrome)':'ℹ Web NFC nicht verfügbar – zum Beschreiben ein Android-Handy mit Chrome nehmen');
+refresh();
+</script>
+{% endblock %}
