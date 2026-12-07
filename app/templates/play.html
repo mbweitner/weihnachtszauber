@@ -1,0 +1,28 @@
+{% set bare = true %}{% extends "base.html" %}{% block title %}Weihnachtszauber{% endblock %}{% block body %}
+<div class="play">
+{% if not tag %}
+  <h1>🤔</h1><p>Diesen Sticker kenne ich nicht.</p>
+{% elif not tag.sound_id %}
+  <h1>🎁</h1><p>Hier ist noch nichts hinterlegt.</p>
+{% else %}
+  <h1>🎄</h1>
+  {% if out == 'server' and not admin %}
+    <p>Wird auf dem Lautsprecher abgespielt …</p>
+    <button class="playbtn" onclick="fetch('/t/{{ token }}/server-abspielen',{method:'POST'})">▶ Nochmal</button>
+  {% else %}
+    <audio id="a" src="/audio/{{ tag.sound_id }}" preload="auto"></audio>
+    <button class="playbtn" id="b" onclick="var a=document.getElementById('a');a.currentTime=0;a.play();fetch('/t/{{ token }}/gespielt',{method:'POST',body:new URLSearchParams({via:'handy'})})">▶ Abspielen</button>
+  {% endif %}
+{% endif %}
+{% if tag and (admin or not tag.sound_id) %}
+  <form method="post" action="/tags/{{ token }}/zuordnen" class="assign">
+    <input type="hidden" name="next" value="/t/{{ token }}?admin=1">
+    <label>Was liegt hinter diesem Sticker? {% if tag.label %}<small>(aktuell: {{ tag.label }})</small>{% endif %}</label>
+    <select name="sound_id"><option value="">– kein Sound –</option>{% for s in sounds %}<option value="{{ s.id }}" {% if s.id==tag.sound_id %}selected{% endif %}>{{ s.label }}</option>{% endfor %}</select>
+    <input name="note" value="{{ tag.note }}" placeholder="Notiz">
+    <label class="check"><input type="checkbox" name="allow_duplicate" value="1"> Mehrfachvergabe erlauben</label>
+    <p><button class="primary big">Speichern</button></p>
+  </form>
+{% endif %}
+</div>
+{% endblock %}

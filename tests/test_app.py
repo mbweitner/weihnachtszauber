@@ -1,0 +1,82 @@
+import importlib
+import os
+
+import pytest
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("WZ_DATA", str(tmp_path))
+    import app.db, app.main
+    importlib.reload(app.db); importlib.reload(app.main)
+    with TestClient(app.main.app) as c:
+        yield c
+
+
+def upload(client, names):
+    files = [("files", (n, b"ID3fake", "audio/mpeg")) for n in names]
+    return client.post("/sounds/import", files=files, follow_redirects=False)
+
+
+def test_parse():
+    from app.naming import parse_filename
+    assert parse_filename("Lian_zettel_5.mp3") == ("zettel", "Lian", 5)
+    assert parse_filename("lea_Zettel_12.mp3") == ("zettel", "Lea", 12)
+    assert parse_filename("begruessung.mp3") == ("begruessung", None, None)
+    assert parse_filename("Begruessung_Levi.mp3") == ("begruessung", "Levi", None)
+    assert parse_filename("abschluss.mp3")[0] == "abschluss"
+    assert parse_filename("irgendwas.mp3")[0] == "sonstig"
+
+
+def test_flow(client):
+    upload(client, ["Lian_zettel_1.mp3", "Lian_zettel_2.mp3", "begruessung.mp3"])
+    assert "Lian – Zettel 01" in client.get("/sounds").text
+    ids = {s["label"]: s["id"] for s in client.get("/api/sounds").json()}
+    a = ids["Lian – Zettel 01"]
+    r = client.post("/api/tags", json={"sound_id": a, "note": "x"}).json()
+    assert r["label"] == "Lian – Zettel 01" and "/t/" + r["token"] in r["url"]
+    # Doppelvergabe nur mit Freigabe
+    dup = client.post("/api/tags", json={"sound_id": a})
+    assert dup.status_code == 409 and dup.json()["doppelt"]
+    assert client.post("/api/tags", json={"sound_id": a, "allow_duplicate": True}).status_code == 200
+    client.post(f"/api/tags/{r['token']}/geschrieben", json={"gesperrt": False})
+    page = client.get(f"/t/{r['token']}")
+    assert "Abspielen" in page.text and "/audio/" in page.text
+    assert client.post(f"/t/{r['token']}/gespielt", data={"via": "handy"}).json()["ok"]
+    assert "abgespielt" in client.get("/tags").text
+    assert client.get("/audio/1").status_code == 200
+    csv = client.get("/export.csv").text
+    assert r["token"] in csv and "Zettel 01" in csv
+    st = client.get("/statistik").text
+    assert "Lian" in st and "2×" in st
+    assert "kenne ich nicht" in client.get("/t/unbekannt").text
+    assert client.get("/neu", follow_redirects=False).status_code == 303
+    for p in ("/", "/schreiben", "/einstellungen"):
+        assert client.get(p).status_code == 200
+
+
+def test_reassign(client):
+    upload(client, ["Lea_zettel_1.mp3", "Lea_zettel_2.mp3"])
+    ids = [s["id"] for s in client.get("/api/sounds").json()]
+    t1 = client.post("/api/tags", json={"sound_id": ids[0]}).json()["token"]
+    t2 = client.post("/api/tags", json={}).json()["token"]
+    assert client.post(f"/api/tags/{t2}/sound", json={"sound_id": ids[0]}).status_code == 409
+    assert client.post(f"/api/tags/{t2}/sound", json={"sound_id": ids[1]}).json()["label"] == "Lea – Zettel 02"
+    # eigenen Sound erneut setzen ist erlaubt
+    assert client.post(f"/api/tags/{t1}/sound", json={"sound_id": ids[0], "note": "n"}).status_code == 200
+
+
+def test_unassigned_and_server(client):
+    upload(client, ["abschluss.mp3"])
+    t = client.post("/api/tags", json={}).json()["token"]
+    assert "Hier ist noch nichts" in client.get(f"/t/{t}").text
+    client.post(f"/tags/{t}/zuordnen", data={"sound_id": "1"})
+    client.post("/einstellungen", data={"output": "server", "player_cmd": "true", "base_url": "https://x:1"})
+    assert "Lautsprecher" in client.get(f"/t/{t}").text
+    assert client.get("/export.csv").text.count("https://x:1/t/") == 1
+
+
+def test_verbinden(client):
+    r = client.get("/verbinden")
+    assert r.status_code == 200 and "<svg" in r.text

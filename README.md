@@ -1,1 +1,64 @@
-# weihnachtszauber
+# 🎄 Weihnachtszauber
+
+Sprechende Geschenkaufkleber per NFC. Ein kleiner Webserver im Heimnetz ordnet NFC-Stickern (NTAG215) deine MP3-Sprachdateien zu. Antippen des Stickers öffnet `https://<server>/t/<token>`, dort liegt eine große Abspielfläche (oder der Ton kommt direkt aus dem Lautsprecher am PC). Deutsche Oberfläche, keine Cloud, keine Anmeldung.
+
+## Installation (Ubuntu 24.04)
+
+```bash
+sudo apt install python3-venv mpv      # mpv oder ffmpeg (ffplay) für Wiedergabe am Server
+git clone https://github.com/mbweitner/weihnachtszauber.git
+cd weihnachtszauber
+./start.sh                             # legt .venv an und startet auf Port 8000 (ohne HTTPS)
+```
+Daten (Datenbank + MP3s) liegen in `data/` (anderer Ort: Umgebungsvariable `WZ_DATA`). Tests: `.venv/bin/pytest`.
+
+**Feste Adresse:** Gib dem PC im Router eine DHCP-Reservierung (feste IP). Die Adresse wird auf die Sticker geschrieben; ändert sie sich, müssen alle neu beschrieben werden. `.local`-Namen funktionieren auf Android nicht überall, also besser die IP.
+
+## Ablauf
+
+1. **Einstellungen** (⚙): die *Adresse des Servers* eintragen, z. B. `https://192.168.1.50:8443`.
+2. **Sounds**: MP3s importieren (mehrere auf einmal oder ganzer Ordner). Erkannt werden `NAME_zettel_X.mp3`, `begruessung*.mp3`, `abschluss*.mp3`. Dort filtern (Suche, Name, Art, Zettelnummer, „noch nicht vergeben“) und per Haken mehrere Sounds auswählen („Alle sichtbaren wählen“ geht auch). Die Auswahl bleibt gespeichert.
+3. **Schreiben** (Android/Chrome/HTTPS): Reihenfolge prüfen (↑ ↓ ✕), dann „Los“. Der Reihe nach erscheint „Sticker 3 von 12: Lian – Zettel 07“, Sticker ans Handy halten, aufkleben, weiter. Alternativ „Bereits beschriebene Sticker neu zuordnen“ (Sticker scannen, nächster Sound der Auswahl wird zugeordnet) oder „Nur anlegen“ für den CSV-Weg.
+4. **Sticker**: Liste mit Status, Sound ändern, Notiz, Testabspielen, löschen. Auch per iPhone: Sticker antippen, unbelegte Sticker zeigen sofort die Sound-Auswahl.
+5. **Statistik**: Sticker und belegte Sounds pro Name, Vergabe je Sound, Vergabe je Zettelnummer.
+
+**Keine Zufallsfunktionen:** jeder Sticker bekommt genau den Sound, den du gewählt hast. Ein Sound wird standardmäßig nur **einmal** vergeben; bereits vergebene werden beim Schreiben übersprungen. Mehrfachvergabe geht nur, wenn du „Mehrfachvergabe erlauben“ ausdrücklich ankreuzt (bei Änderungen im Sticker-Tab kommt eine Rückfrage).
+
+### Ausgabe
+- **Handy**: Seite mit großer Abspielfläche (iOS blockiert Autoplay, daher ein Tipp nötig).
+- **PC**: Ton läuft sofort beim Scannen am PC (mpv/ffplay). Umschaltbar global oder pro Gerät (Einstellungen).
+- **Bluetooth-Lautsprecher** am PC: koppeln (`bluetoothctl` oder Ubuntu-Einstellungen) und als Standard-Ausgabe wählen.
+
+## Server finden: QR-Code
+Beim Start zeigt der Server in der Konsole seine Adresse als Text **und QR-Code**. Dieselbe Seite gibt es im Browser unter 📶 (`/verbinden`), mit QR-Code für Adresse und – bei HTTPS – für das CA-Zertifikat. Handy und PC müssen im selben WLAN sein (kein Gastnetz). Blockiert die Firewall, hilft `sudo ufw allow 8000/tcp` (bzw. 8443).
+
+## HTTPS-Zertifikat (nötig für Web-NFC-Schreiben)
+
+Lesen/Abspielen geht auch über `http://`; Schreiben im Browser braucht HTTPS. Ein Skript macht das lokal vertrauenswürdig:
+
+```bash
+scripts/zertifikat.sh            # nimmt die IP des PCs; oder: scripts/zertifikat.sh 192.168.1.50
+./start.sh                       # erkennt certs/ und startet HTTPS auf Port 8443
+```
+Das Skript installiert `libnss3-tools` (damit die CA auch in Chrome und Firefox am PC landet) und bei Bedarf `mkcert`, legt eine lokale Zertifizierungsstelle (CA) an und erzeugt `certs/cert.pem`, `certs/key.pem` und `certs/rootCA.pem`. Damit das Handy dem Zertifikat traut, muss die CA dort installiert werden (die Server-IP muss fest sein, sonst Zertifikat neu erzeugen):
+
+**Warnung „Nicht sicher“ am PC:** Ohne Zertifikat (Start über `http://`) zeigt Chrome immer „Nicht sicher“, das ist normal und harmlos im Heimnetz. Mit Zertifikat darf **keine** Warnung kommen. Kommt sie trotzdem: (1) Browser nach dem Skript komplett neu starten; (2) genau die Adresse nutzen, für die das Zertifikat erzeugt wurde (die IP aus der Konsole, nicht einen anderen Namen); (3) bei Firefox/Chromium als **Snap** (Ubuntu-Standard) die CA von Hand eintragen: Firefox → `about:config` → `security.enterprise_roots.enabled` = `true`, oder *Einstellungen → Datenschutz & Sicherheit → Zertifikate anzeigen → Zertifizierungsstellen → Importieren* mit `certs/rootCA.pem`; (4) Skript erneut ausführen, wenn sich die IP geändert hat.
+
+**Android:** `https://<IP>:8443/ca.crt` im Handy-Browser öffnen (Warnung einmalig bestätigen) oder `rootCA.pem` aufs Handy kopieren. Dann *Einstellungen → Sicherheit (und Datenschutz) → Weitere Sicherheitseinstellungen → Verschlüsselung & Anmeldedaten → Zertifikat installieren → CA-Zertifikat* und die Datei wählen. Chrome neu starten.
+
+**iPhone** (nur nötig, wenn auf den Stickern `https://` steht): `ca.crt` in Safari öffnen oder per AirDrop senden, „Profil geladen“ → *Einstellungen → Allgemein → VPN & Geräteverwaltung → Profil installieren*. Danach *Einstellungen → Allgemein → Info → Zertifikatsvertrauenseinstellungen* und die mkcert-CA **aktivieren**.
+
+Die Datei `rootCAkey.pem` im Ordner `mkcert -CAROOT` ist geheim und darf den PC nie verlassen.
+
+## Ohne Web NFC schreiben
+Unter *Sticker* → **CSV für NFC Tools** laden (Token + URL). In der App „NFC Tools“ (Android/iOS) pro Sticker einen „Link/URL“-Eintrag mit der URL schreiben. Auch ein USB-Leser (z. B. ACR122U) geht.
+
+## Schreibschutz
+„Dauerhaft schreibschützen“ ist **unumkehrbar** und wird nur nach ausdrücklicher Bestätigung ausgeführt. Erst sperren, wenn alles getestet ist.
+
+## Sicherheit
+Es gibt keine Anmeldung; der Server gehört nur ins Heimnetz (nicht per Portfreigabe ins Internet stellen). Sticker enthalten nur einen Zufalls-Token, nicht die UID.
+
+## Noch offen / Ideen
+- Nutzung außerhalb des Heimnetzes: statischer Export der Seiten + MP3s (noch nicht gebaut).
+- Druckbare Beschriftung (A4-PDF), niedrige Priorität.

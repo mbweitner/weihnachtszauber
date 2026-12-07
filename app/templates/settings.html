@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block title %}Einstellungen{% endblock %}{% block body %}
+<h1>Einstellungen</h1>
+{% if ok %}<div class="notice ok">Gespeichert.</div>{% endif %}
+<form method="post">
+  <label>Adresse des Servers (steht fest auf den Stickern!)</label>
+  <input name="base_url" value="{{ settings.base_url }}" placeholder="https://192.168.1.50:8443">
+  <small class="muted">Leer = Adresse dieser Seite. Vor dem Beschreiben festlegen; ändert sie sich später, müssen alle Sticker neu geschrieben werden.</small>
+  <label>Ausgabe (global)</label>
+  <select name="output"><option value="handy" {% if settings.output=='handy' %}selected{% endif %}>Auf dem Handy</option><option value="server" {% if settings.output=='server' %}selected{% endif %}>Am PC (Lautsprecher/Bluetooth)</option></select>
+  <label>Ausgabe nur für dieses Gerät</label>
+  <select name="device"><option value="">wie global</option><option value="handy" {% if device=='handy' %}selected{% endif %}>Handy</option><option value="server" {% if device=='server' %}selected{% endif %}>PC</option></select>
+  <label>Abspielbefehl am PC (auto = mpv oder ffplay)</label>
+  <input name="player_cmd" value="{{ settings.player }}">
+  <p><button class="primary big">Speichern</button></p>
+</form>
+<h2>Zertifikat für das Handy</h2>
+<p><a class="btn" href="/ca.crt">⬇ CA-Zertifikat herunterladen (.crt)</a></p>
+<small class="muted">Erzeugt mit <code>scripts/zertifikat.sh</code>, Anleitung im README.</small>
+{% endblock %}
