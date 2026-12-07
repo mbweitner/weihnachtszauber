@@ -5,16 +5,12 @@
   <label>Adresse des Servers (steht fest auf den Stickern!)</label>
   <input name="base_url" value="{{ settings.base_url }}" placeholder="https://192.168.1.50:8443">
   <small class="muted">Leer = Adresse dieser Seite. Vor dem Beschreiben festlegen; ändert sie sich später, müssen alle Sticker neu geschrieben werden.</small>
-{% if android %}
-  <div class="notice">In der Android-App läuft der Ton immer auf dem Handy der Person, die den Sticker scannt (Bluetooth-Lautsprecher einfach mit diesem Handy koppeln). „Ton am PC“ gibt es hier nicht.</div>
-{% else %}
   <label>Ausgabe (global)</label>
   <select name="output"><option value="handy" {% if settings.output=='handy' %}selected{% endif %}>Auf dem Handy</option><option value="server" {% if settings.output=='server' %}selected{% endif %}>Am PC (Lautsprecher/Bluetooth)</option></select>
   <label>Ausgabe nur für dieses Gerät</label>
   <select name="device"><option value="">wie global</option><option value="handy" {% if device=='handy' %}selected{% endif %}>Handy</option><option value="server" {% if device=='server' %}selected{% endif %}>PC</option></select>
   <label>Abspielbefehl am PC (auto = mpv oder ffplay)</label>
   <input name="player_cmd" value="{{ settings.player }}">
-{% endif %}
   <label>Ruhezeit: Lautsprecher am PC automatisch stumm (leer = aus)</label>
   <div class="row"><input type="time" name="quiet_from" value="{{ settings.quiet_from }}" style="flex:1" aria-label="von"> <span>bis</span> <input type="time" name="quiet_to" value="{{ settings.quiet_to }}" style="flex:1" aria-label="bis"></div>
   <small class="muted">Stumm = Scans spielen nichts am PC; die Seite bietet den Ton stattdessen auf dem Handy an. Schnell umschalten mit dem 🔊/🔇 oben rechts.</small>

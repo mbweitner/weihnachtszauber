@@ -3,7 +3,7 @@
 <h1 id="h1w">Auswahl auf Sticker schreiben</h1>
 <div id="setup">
   <p class="muted">Die Sounds werden der Reihe nach je einem Sticker zugeordnet. Auswahl und Filter im Tab „Sounds“.</p>
-  <div id="nonfc" class="notice" hidden>Web NFC fehlt (Android + Chrome + https nötig – oder die Android-App benutzen). Du kannst Sticker nur anlegen und per CSV mit „NFC Tools“ beschreiben.</div>
+  <div id="nonfc" class="notice" hidden>Web NFC fehlt (Android + Chrome + https nötig). Du kannst Sticker nur anlegen und per CSV mit „NFC Tools“ beschreiben.</div>
   <div class="card"><b id="n"></b>
     <ol class="order" id="order" style="padding-left:1.2rem"></ol>
     <p id="empty" class="notice" hidden>Nichts ausgewählt. <a href="/sounds">Zu den Sounds</a></p></div>
@@ -29,7 +29,7 @@
 </div>
 <div id="inspect" hidden>
   <h1>Sticker prüfen &amp; zurücksetzen</h1>
-  <div id="inonfc" class="notice" hidden>Web NFC fehlt (Android + Chrome + https nötig – oder die Android-App benutzen).</div>
+  <div id="inonfc" class="notice" hidden>Web NFC fehlt (Android + Chrome + https nötig).</div>
   <p class="muted">Sticker ans Handy halten: Alle Angaben, die der Browser liefert, werden angezeigt. Anschließend lässt er sich leeren, damit er neu beschrieben werden kann.</p>
   <p><button class="primary big" id="iscan">📡 Sticker auslesen</button></p>
   <div id="iout"></div>
@@ -129,10 +129,10 @@ async function showTag(e){
   const recHtml=recs.map((r,i)=>{bytes+=r.data?r.data.byteLength:0;const t=dec(r);const m=t.match(/\/t\/([A-Za-z0-9]+)/);if(m)token=m[1];
     return `<div class="card" style="margin:.4rem 0"><b>Eintrag ${i+1}: ${esc(r.recordType)}</b>${r.mediaType?' ('+esc(r.mediaType)+')':''}<br><span class="tok">${esc(t)||'–'}</span><br><small class="muted">${r.data?r.data.byteLength:0} Bytes${r.lang?' · Sprache '+esc(r.lang):''}</small></div>`}).join('');
   let h='<div class="card">'+row('UID',uid?'<span class="tok">'+esc(uid.toUpperCase())+'</span>':'nicht verfügbar')
-   +row('Chip-Typ',e.nativeInfo?esc(e.nativeInfo.type)+' (App liest den Chip direkt)':(uidb==7&&uid.toLowerCase().startsWith('04')?'vermutlich NTAG21x (NXP, 7-Byte-UID) – genaue Variante (213/215/216) liefert der Browser nicht':'unbekannt'))
-   +row('Speicher',e.nativeInfo?e.nativeInfo.maxSize+' Byte Nutzspeicher':'vom Browser nicht lesbar (NTAG215: 504 Byte Nutzspeicher)')
+   +row('Chip-Typ',uidb==7&&uid.toLowerCase().startsWith('04')?'vermutlich NTAG21x (NXP, 7-Byte-UID) – genaue Variante (213/215/216) liefert der Browser nicht':'unbekannt')
+   +row('Speicher','vom Browser nicht lesbar (NTAG215: 504 Byte Nutzspeicher)')
    +row('Genutzt (Nutzdaten)',bytes+' Bytes in '+recs.length+' Eintrag'+(recs.length==1?'':'e'))
-   +row('Schreibschutz',e.nativeInfo?(e.nativeInfo.writable?'🔓 nicht gesperrt (beschreibbar)':'🔒 dauerhaft gesperrt'):'vom Browser nicht lesbar – zeigt sich beim Zurücksetzen (gesperrt = Fehlermeldung)')
+   +row('Schreibschutz','vom Browser nicht lesbar – zeigt sich beim Zurücksetzen (gesperrt = Fehlermeldung)')
    +row('Inhalt',recs.length?'':'leer / unformatiert')+'</div>'+recHtml;
   $('ireset').hidden=false;$('idelrow').hidden=true;lastTag={token:null};
   if(token){const r=await fetch('/api/tags/'+token);

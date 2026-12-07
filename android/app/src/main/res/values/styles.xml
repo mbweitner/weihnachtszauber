@@ -1,6 +1,0 @@
-<resources>
-    <style name="Theme.Weihnachtszauber" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:statusBarColor">#1F5A3F</item>
-        <item name="android:windowBackground">#FFFFFF</item>
-    </style>
-</resources>
