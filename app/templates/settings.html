@@ -11,6 +11,7 @@
   <select name="device"><option value="">wie global</option><option value="handy" {% if device=='handy' %}selected{% endif %}>Handy</option><option value="server" {% if device=='server' %}selected{% endif %}>PC</option></select>
   <label>Abspielbefehl am PC (auto = mpv oder ffplay)</label>
   <input name="player_cmd" value="{{ settings.player }}">
+  <label class="check"><input type="checkbox" name="greet_first" {{ 'checked' if settings.greet_first=='1' }}> <span>Beim ersten Abspielen zuerst die Begrüßung (zum selben Namen), dann den Zettel</span></label>
   <label>Abspiel-Sperre: Sticker spielen erst ab diesem Datum (für alle ohne eigenes Datum)</label>
   <input type="date" name="unlock_global" value="{{ settings.unlock_global }}">
   <small class="muted">Leer = keine Sperre. Einzelne Sticker können im Tab „Sticker“ ein eigenes Datum bekommen. Verwaltung (Tab „Sticker“ → ▶ Öffnen) ignoriert die Sperre.</small>

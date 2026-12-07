@@ -15,7 +15,7 @@ from . import db as database
 from . import player
 from .pdf import NameStyle, list_fonts, make_pdf, make_preview
 from .db import AUDIO_DIR, db
-from .common import (base_url, is_locked, test_mode, today, unlock_date, import_audio, new_token, output_for, register_tool, render, sounds_sorted, status, tag_rows,
+from .common import (base_url, greeting_for, is_locked, test_mode, today, unlock_date, import_audio, new_token, output_for, register_tool, render, sounds_sorted, status, tag_rows,
                      tag_url, templates)
 from .naming import KIND_TITLE, sort_key
 
@@ -186,12 +186,13 @@ def settings_page(request: Request, ok: str = ""):
 
 @app.post("/einstellungen")
 def settings_save(base_url: str = Form(""), output: str = Form("handy"), player_cmd: str = Form("auto"),
-                  device: str = Form(""), unlock_global: str = Form("")):
+                  device: str = Form(""), unlock_global: str = Form(""), greet_first: str = Form("")):
     with db() as c:
         database.set_setting(c, "base_url", base_url.strip().rstrip("/"))
         database.set_setting(c, "output", output if output in ("handy", "server") else "handy")
         database.set_setting(c, "player", player_cmd.strip() or "auto")
         database.set_setting(c, "unlock_global", unlock_global.strip())
+        database.set_setting(c, "greet_first", "1" if greet_first else "")
     r = RedirectResponse("/einstellungen?ok=1", status_code=303)
     if device in ("handy", "server"):
         r.set_cookie("wz_ausgabe", device, max_age=3600 * 24 * 365)
@@ -204,7 +205,7 @@ def settings_save(base_url: str = Form(""), output: str = Form("handy"), player_
 @app.get("/t/{token}", response_class=HTMLResponse)
 def play_page(request: Request, token: str, admin: str = ""):
     with db() as c:
-        t = c.execute("SELECT t.*, s.label, s.filename FROM tags t LEFT JOIN sounds s ON s.id=t.sound_id WHERE token=?", (token,)).fetchone()
+        t = c.execute("SELECT t.*, s.label, s.filename, s.kind AS sound_kind, s.name AS sound_name FROM tags t LEFT JOIN sounds s ON s.id=t.sound_id WHERE token=?", (token,)).fetchone()
         s = database.get_settings(c)
         if not t:
             return render(request, "play.html", tag=None, token=token, out="handy", admin=False, sounds=[])
@@ -215,13 +216,20 @@ def play_page(request: Request, token: str, admin: str = ""):
             from datetime import date as _d
             return render(request, "play.html", tag=t, token=token, out=out, admin=False, sounds=[], locked=d,
                           days_left=(_d.fromisoformat(d) - today()).days)
+        # Begrüßung vor dem Zettel beim ersten Abspielen
+        queue = [t["sound_id"]] if t["sound_id"] else []
+        files = [t["filename"]] if t["sound_id"] else []
+        if t["sound_id"] and not admin and s["greet_first"] == "1" and not c.execute("SELECT 1 FROM plays WHERE token=?", (token,)).fetchone():
+            g = greeting_for(c, {"kind": t["sound_kind"], "name": t["sound_name"]})
+            if g:
+                queue.insert(0, g["id"]); files.insert(0, g["filename"])
         if t["sound_id"] and out == "server" and not admin:
-            if player.play(AUDIO_DIR / t["filename"], s["player"]):
+            if player.play([AUDIO_DIR / f for f in files], s["player"]):
                 if not test_mode(s):
                     c.execute("INSERT INTO plays(token,sound_id,via) VALUES(?,?,?)", (token, t["sound_id"], "server"))
             else:
                 out = "handy"
-    return render(request, "play.html", tag=t, token=token, out=out, admin=bool(admin), sounds=sounds)
+    return render(request, "play.html", tag=t, token=token, out=out, admin=bool(admin), sounds=sounds, queue=queue)
 
 
 @app.post("/t/{token}/gespielt")

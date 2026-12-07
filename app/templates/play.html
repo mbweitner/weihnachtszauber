@@ -22,14 +22,16 @@
     setInterval(async()=>upd((await (await fetch('/api/player')).json()).status),1500);
     </script>
   {% else %}
-    <audio id="a" src="/audio/{{ tag.sound_id }}" preload="auto"></audio>
+    <audio id="a" src="/audio/{{ queue[0] if queue else tag.sound_id }}" preload="auto"></audio>
     <button class="playbtn" id="b">▶ Abspielen</button>
     <div class="ctl"><button id="pause" disabled>⏸ Pause</button><button id="stop" disabled>⏹ Stopp</button></div>
     <script>
     const a=document.getElementById('a'),pb=document.getElementById('pause'),sb=document.getElementById('stop');
     const sync=()=>{pb.disabled=sb.disabled=a.paused&&a.currentTime==0;pb.textContent=(a.paused&&a.currentTime>0&&!a.ended)?'▶ Weiter':'⏸ Pause'};
     ['play','pause','ended','timeupdate'].forEach(e=>a.addEventListener(e,sync));
-    document.getElementById('b').onclick=()=>{a.currentTime=0;a.play();fetch('/t/{{ token }}/gespielt',{method:'POST',body:new URLSearchParams({via:'handy'})})};
+    const Q={{ (queue or [tag.sound_id])|tojson }};let qi=0;
+    a.addEventListener('ended',()=>{if(qi<Q.length-1){qi++;a.src='/audio/'+Q[qi];a.play()}});
+    document.getElementById('b').onclick=()=>{if(qi){qi=0;a.src='/audio/'+Q[0]}a.currentTime=0;a.play();fetch('/t/{{ token }}/gespielt',{method:'POST',body:new URLSearchParams({via:'handy'})})};
     pb.onclick=()=>a.paused?a.play():a.pause();
     sb.onclick=()=>{a.pause();a.currentTime=0;sync()};
     </script>

@@ -120,3 +120,15 @@ def is_locked(tag, settings):
 
 templates.env.globals["de_date"] = de_date
 templates.env.globals["test_mode"] = test_mode
+
+
+def greeting_for(c, sound):
+    """Begrüßung zum Zettel: gleicher Name (ohne Beachtung der Schreibweise), sonst allgemeine Begrüßung ohne Namen."""
+    if not sound or sound["kind"] != "zettel":
+        return None
+    rows = c.execute("SELECT * FROM sounds WHERE kind='begruessung'").fetchall()
+    name = (sound["name"] or "").lower()
+    for r in sorted(rows, key=sort_key):
+        if name and (r["name"] or "").lower() == name:
+            return r
+    return next((r for r in sorted(rows, key=sort_key) if not r["name"]), None)
