@@ -45,7 +45,7 @@ chaquopy {
             install 'python-multipart'
             install 'segno'
             install 'pillow'
-            install 'reportlab'
+            install 'reportlab==4.2.5'
         }
     }
 }
@@ -55,7 +55,7 @@ tasks.register('syncPython', Copy) {
     from("${rootDir}/../app") { include '**/*.py', '**/*.html', '**/*.css', '**/*.js' }
     into "$buildDir/pysrc/app"
 }
-tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn 'syncPython' }
+tasks.matching { it.name == 'preBuild' || (it.name.startsWith('merge') && it.name.endsWith('PythonSources')) }.configureEach { dependsOn 'syncPython' }
 
 dependencies {
     implementation 'androidx.core:core-ktx:1.13.1'
