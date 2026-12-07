@@ -523,3 +523,5 @@ async def pdf_preview(request: Request):
 
 
 _include_features()
+from .features import fehler as _fehler
+_fehler.install(app)
