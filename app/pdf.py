@@ -7,17 +7,33 @@ from PIL import Image, ImageOps
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 
 
-def build_sequence(n_images, repeat=1, max_total=None, interleave=False):
-    """Indexliste der zu druckenden Bilder. repeat = Wiederholungen je Bild, max_total = Obergrenze insgesamt."""
+def build_sequence(n_images, repeat=1, max_total=None, interleave=False, cycle=False):
+    """Indexliste der zu druckenden Bilder. repeat = Wiederholungen je Bild, max_total = Obergrenze insgesamt.
+    cycle: Auswahl wiederholt sich so lange, bis max_total erreicht ist."""
     repeat = max(1, repeat)
     if interleave:
         seq = [i for _ in range(repeat) for i in range(n_images)]
     else:
         seq = [i for i in range(n_images) for _ in range(repeat)]
+    if cycle and max_total and seq:
+        seq = (seq * math.ceil(max_total / len(seq)))
     return seq[:max_total] if max_total else seq
+
+
+def build_items(n_images, repeat=1, max_total=None, interleave=False, cycle=False, people=None):
+    """Liste (bildindex, name|None). people = [(name, anzahl), ...]: je Person so viele Bilder, die Auswahl wird reihum verteilt."""
+    if not people:
+        return [(i, None) for i in build_sequence(n_images, repeat, max_total, interleave, cycle)]
+    items, pos = [], 0
+    for name, count in people:
+        for _ in range(max(0, count)):
+            items.append((pos % n_images, name))
+            pos += 1
+    return items[:max_total] if max_total else items
 
 
 def grid(page_w, page_h, margin, gap, w, h, label_h):
@@ -45,16 +61,33 @@ def prepare(data, w_pt, h_pt, mode):
     return ImageReader(buf)
 
 
+def _name_on_image(c, name, x, y, w, h, pos):
+    """Name als weißes, halbtransparentes Band mit dunkler Schrift unten oder oben auf dem Bild."""
+    band = min(h * 0.28, 14 * mm)
+    by = y if pos == "bottom" else y + h - band
+    c.saveState()
+    c.setFillColorRGB(1, 1, 1, alpha=.82)
+    c.rect(x, by, w, band, stroke=0, fill=1)
+    c.restoreState()
+    size = band * 0.62
+    while size > 5 and stringWidth(name, "Helvetica-Bold", size) > w * 0.92:
+        size -= 0.5
+    c.setFillColorRGB(.1, .15, .12)
+    c.setFont("Helvetica-Bold", size)
+    c.drawCentredString(x + w / 2, by + (band - size * 0.72) / 2, name)
+
+
 def make_pdf(images, width_mm, height_mm, repeat=1, max_total=None, interleave=False, gap_mm=4, margin_mm=10,
-             fit="fill", labels=False, border=True, landscape_mode=False):
+             fit="fill", labels=False, border=True, landscape_mode=False, cycle=False, people=None, name_pos="bottom"):
     """images: Liste (dateiname, bytes). Gibt (pdf_bytes, anzahl_bilder, anzahl_seiten) zurück."""
     page_w, page_h = landscape(A4) if landscape_mode else A4
     w, h, gap, margin = width_mm * mm, height_mm * mm, gap_mm * mm, margin_mm * mm
-    label_h = 6 * mm if labels else 0
+    name_below = bool(people) and name_pos == "below"
+    label_h = 6 * mm if (labels or name_below) else 0
     cols, rows = grid(page_w, page_h, margin, gap, w, h, label_h)
     if not cols or not rows:
         raise ValueError("Bild größer als die Seite (Größe oder Ränder verkleinern).")
-    seq = build_sequence(len(images), repeat, max_total, interleave)
+    seq = build_items(len(images), repeat, max_total, interleave, cycle, people)
     if not seq:
         raise ValueError("Keine Bilder ausgewählt.")
     readers = {}
@@ -67,7 +100,7 @@ def make_pdf(images, width_mm, height_mm, repeat=1, max_total=None, interleave=F
     gh = rows * (h + label_h) + (rows - 1) * gap
     x0, y0 = (page_w - gw) / 2, page_h - (page_h - gh) / 2
     pages = math.ceil(len(seq) / per_page)
-    for pos, idx in enumerate(seq):
+    for pos, (idx, person) in enumerate(seq):
         slot = pos % per_page
         if pos and slot == 0:
             c.showPage()
@@ -79,8 +112,12 @@ def make_pdf(images, width_mm, height_mm, repeat=1, max_total=None, interleave=F
         c.drawImage(readers[idx], x, y_top - h, w, h)
         if border:
             c.setStrokeColorRGB(.6, .6, .6); c.setLineWidth(.3); c.rect(x, y_top - h, w, h)
-        if labels:
-            c.setFont("Helvetica", 8)
-            c.drawCentredString(x + w / 2, y_top - h - 4.5 * mm, Path(images[idx][0]).stem[:int(w / 4)])
+        if person and not name_below:
+            _name_on_image(c, person, x, y_top - h, w, h, name_pos)
+        if labels or name_below:
+            text = person if name_below else Path(images[idx][0]).stem
+            c.setFillColorRGB(0, 0, 0)
+            c.setFont("Helvetica-Bold" if name_below else "Helvetica", 9 if name_below else 8)
+            c.drawCentredString(x + w / 2, y_top - h - 4.5 * mm, text[:int(w / 4)])
     c.save()
     return out.getvalue(), len(seq), pages

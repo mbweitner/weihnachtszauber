@@ -1,4 +1,13 @@
-{% extends "base.html" %}{% block title %}Bilder-PDF{% endblock %}{% block body %}
+{% extends "base.html" %}{% block title %}Bilder-PDF<script>
+const box=document.getElementById('people');
+function addRow(){const d=document.createElement('div');d.className='row';d.style.marginBottom='.4rem';
+ d.innerHTML='<input name="names" placeholder="Name" style="flex:2" disabled><input name="counts" type="number" min="1" max="500" value="1" style="flex:1;max-width:6rem" aria-label="Anzahl" disabled><button type="button" class="danger" aria-label="Entfernen">✕</button>';
+ d.querySelector('button').onclick=()=>d.remove();box.appendChild(d);setEnabled()}
+function setEnabled(){const on=document.getElementById('usenames').checked;box.querySelectorAll('input').forEach(i=>i.disabled=!on)}
+document.getElementById('usenames').onchange=e=>{document.getElementById('namebox').hidden=!e.target.checked;if(e.target.checked&&!box.children.length)addRow();setEnabled()};
+document.getElementById('addp').onclick=addRow;
+</script>
+{% endblock %}{% block body %}
 <h1>Bilder als PDF</h1>
 <p class="muted">Aus einer Bilderauswahl ein A4-PDF mit einheitlicher Bildgröße, automatisch angeordnet – zum Ausdrucken und Aufkleben.</p>
 <form method="post" action="/pdf" enctype="multipart/form-data" target="_blank">
@@ -12,7 +21,8 @@
     <div class="card"><b>Menge</b>
       <label>Wiederholungen je Bild</label><input type="number" name="repeat" value="1" min="1" max="200">
       <label>Maximale Gesamtzahl (leer = alle)</label><input type="number" name="max_total" min="1" placeholder="z. B. 60">
-      <label class="check"><input type="checkbox" name="interleave"> Abwechselnd statt gruppiert (1 2 3 1 2 3 …)</label></div>
+      <label class="check"><input type="checkbox" name="interleave"> Abwechselnd statt gruppiert (1 2 3 1 2 3 …)</label>
+      <label class="check"><input type="checkbox" name="cycle"> Auswahl wiederholen, bis die Maximalzahl erreicht ist</label></div>
     <div class="card"><b>Seite</b>
       <label>Seitenrand (mm)</label><input type="number" name="margin" value="10" min="0" max="50" step="0.5">
       <label>Abstand (mm)</label><input type="number" name="gap" value="4" min="0" max="30" step="0.5">
@@ -20,6 +30,14 @@
     <div class="card"><b>Beschriftung</b>
       <label class="check"><input type="checkbox" name="labels"> Dateiname unter dem Bild</label>
       <label class="check"><input type="checkbox" name="border" checked> Rahmen (Schneidehilfe)</label></div>
+    <div class="card"><b>Namen aufdrucken</b>
+      <label class="check"><input type="checkbox" id="usenames"> Namen mit auf die Bilder drucken</label>
+      <div id="namebox" hidden>
+        <small class="muted">Je Person Name und Anzahl. Die Bilderauswahl wird reihum verteilt; die Gesamtzahl ergibt sich aus der Summe (Maximalzahl begrenzt sie). „Wiederholungen“ gelten dann nicht.</small>
+        <div id="people"></div>
+        <p><button type="button" class="ghost" id="addp">+ Person</button></p>
+        <label>Position</label><select name="name_pos"><option value="bottom">Auf dem Bild, unten</option><option value="top">Auf dem Bild, oben</option><option value="below">Unter dem Bild</option></select>
+      </div></div>
   </div>
   <p><button class="primary big">PDF erzeugen</button></p>
 </form>

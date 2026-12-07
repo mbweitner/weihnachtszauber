@@ -127,3 +127,22 @@ def test_easter_egg_tree(client):
     page = client.get(f"/t/{t}").text
     assert 'id="tree"' in page and "location.href='/'" in page
     assert 'href="/"' not in page  # kein sichtbarer Link zur Verwaltung
+
+
+def test_pdf_cycle_and_names(client):
+    from PIL import Image
+    import io
+    from app.pdf import build_items
+    assert [i for i, _ in build_items(3, 1, 8, False, True)] == [0, 1, 2, 0, 1, 2, 0, 1]
+    assert build_items(2, 1, None, False, False, [("A", 2), ("B", 1)]) == [(0, "A"), (1, "A"), (0, "B")]
+    b = io.BytesIO(); Image.new("RGB", (90, 60), "red").save(b, "PNG")
+    files = [("files", ("a.png", b.getvalue(), "image/png")), ("files", ("b.png", b.getvalue(), "image/png"))]
+    r = client.post("/pdf", files=files, data={"width": "40", "height": "40", "max_total": "30", "cycle": "on"})
+    assert r.headers["x-bilder"] == "30"
+    r = client.post("/pdf", files=files, data={"width": "40", "height": "40", "names": ["Lian", "Lea"], "counts": ["3", "2"], "name_pos": "below"})
+    assert r.status_code == 200 and r.headers["x-bilder"] == "5"
+
+
+def test_lock_confirmation_ui(client):
+    t = client.get("/schreiben").text
+    assert 'id="lockcode"' in t and "unumkehrbar" in t and "lockOk()" in t

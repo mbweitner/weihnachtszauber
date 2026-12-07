@@ -9,8 +9,14 @@
     <p id="empty" class="notice" hidden>Nichts ausgewählt. <a href="/sounds">Zu den Sounds</a></p></div>
   <label>Ablauf</label>
   <select id="mode"><option value="neu">Neue Sticker schreiben</option><option value="alt">Bereits beschriebene Sticker neu zuordnen</option></select>
-  <label class="check"><input type="checkbox" id="dup"> Mehrfachvergabe erlauben (bereits vergebene Sounds nicht überspringen)</label>
-  <label class="check" id="lockrow"><input type="checkbox" id="lock"> Sticker danach <b>dauerhaft schreibschützen</b> (unumkehrbar!)</label>
+  <label class="check"><input type="checkbox" id="dup"> <span>Mehrfachvergabe erlauben (bereits vergebene Sounds nicht überspringen)</span></label>
+  <label class="check" id="lockrow"><input type="checkbox" id="lock"> <span>Sticker danach <b>dauerhaft schreibschützen</b> (unumkehrbar!)</span></label>
+  <div id="lockbox" class="notice err" hidden>
+    <b>⚠ Achtung: Dauerhafter Schreibschutz ist unumkehrbar!</b><br>
+    Der Sticker kann danach <b>nie wieder</b> beschrieben, geändert oder zurückgesetzt werden – auch nicht mit anderen Apps. Zuordnung und Adresse sind dann für immer festgelegt. Nur aktivieren, wenn alles getestet ist.
+    <label for="lockcode">Zur Bestätigung diesen Code eintippen: <span id="lockshow" class="tok" style="font-size:1.4rem;letter-spacing:.2em;user-select:none"></span></label>
+    <input id="lockcode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code">
+  </div>
   <p><button class="primary big" id="go">Los</button></p>
   <p><button class="big ghost" id="only">Nur anlegen (ohne Schreiben, für CSV)</button></p>
 </div>
@@ -41,7 +47,14 @@ let running=false;
 $('tabw').onclick=()=>tab('w');$('tabi').onclick=()=>tab('i');
 let info={};
 if(!('NDEFReader' in window)){$('nonfc').hidden=false;$('go').disabled=true}
-$('mode').onchange=()=>$('lockrow').hidden=$('mode').value=='alt';
+let lockCode='';
+function lockActive(){return $('lock').checked&&$('mode').value=='neu'}
+function lockOk(){return !lockActive()||$('lockcode').value.trim().toUpperCase()===lockCode}
+function updGo(){const n=Sel.get().length,nf='NDEFReader' in window;$('go').disabled=!n||!nf||!lockOk();$('only').disabled=!n}
+$('lock').onchange=()=>{if($('lock').checked){lockCode=Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%32]).join('');$('lockshow').textContent=lockCode;$('lockcode').value=''}
+  $('lockbox').hidden=!lockActive();updGo()};
+$('lockcode').oninput=updGo;
+$('mode').onchange=()=>{$('lockrow').hidden=$('mode').value=='alt';$('lockbox').hidden=!lockActive();updGo()};
 async function load(){
   const all=await (await fetch('/api/sounds')).json(); info={}; all.forEach(s=>info[s.id]=s);
   Sel.set(Sel.get().filter(id=>info[id])); render()}
@@ -49,7 +62,7 @@ function render(){
   const sel=Sel.get(); $('n').textContent=sel.length+' Sound'+(sel.length==1?'':'s')+' in Reihenfolge'; $('empty').hidden=sel.length>0;
   $('order').innerHTML=sel.map((id,i)=>`<li><span>${esc(info[id].label)} ${info[id].used?`<span class="badge warn">${info[id].used}× vergeben</span>`:''}</span>
     <button data-i="${i}" data-d="-1" aria-label="nach oben">↑</button><button data-i="${i}" data-d="1" aria-label="nach unten">↓</button><button data-i="${i}" data-d="x" aria-label="entfernen">✕</button></li>`).join('');
-  $('go').disabled=!sel.length||!('NDEFReader' in window);$('only').disabled=!sel.length}
+  updGo()}
 $('order').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=Sel.get(),i=+b.dataset.i;
   if(b.dataset.d=='x')a.splice(i,1);else{const j=i+ +b.dataset.d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]]}Sel.set(a);render()};
 let abortCtl=null,choice=null;
@@ -63,7 +76,7 @@ function scanOnce(signal){return new Promise((res,rej)=>{const n=new NDEFReader(
 const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
 async function run(kind){
   const items=Sel.get().slice(), dup=$('dup').checked, lock=$('lock').checked&&$('mode').value=='neu';
-  if(lock&&kind=='write'&&!confirm('Sticker wirklich DAUERHAFT schreibschützen? Das ist nie wieder rückgängig zu machen.'))return;
+  if(lock&&kind=='write'&&!lockOk())return;
   running=true;$('setup').hidden=true;$('run').hidden=false;let done=0,skipped=0;
   for(let i=0;i<items.length;i++){
     const s=info[items[i]];$('of').textContent='Sticker '+(i+1)+' von '+items.length;$('bar').style.width=(i/items.length*100)+'%';$('now').textContent=s.label;

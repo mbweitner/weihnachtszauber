@@ -457,18 +457,25 @@ def pdf_page(request: Request):
 async def pdf_create(files: list[UploadFile] = File(...), width: float = Form(40), height: float = Form(40),
                      repeat: int = Form(1), max_total: str = Form(""), interleave: str = Form(""), gap: float = Form(4),
                      margin: float = Form(10), fit: str = Form("fill"), labels: str = Form(""), border: str = Form(""),
-                     landscape_mode: str = Form("")):
+                     landscape_mode: str = Form(""), cycle: str = Form(""), names: list[str] = Form([]),
+                     counts: list[str] = Form([]), name_pos: str = Form("bottom")):
     imgs = []
     for f in files:
         data = await f.read()
         if data and f.filename:
             imgs.append((f.filename, data))
+    people = []
+    for n, k in zip(names, counts):
+        n = n.strip()
+        if n and k.strip().isdigit() and int(k) > 0:
+            people.append((n, min(int(k), 500)))
     if len(imgs) > 300:
         raise HTTPException(400, "Maximal 300 Bilder")
     try:
         pdf, n, pages = make_pdf(imgs, width, height, repeat=repeat, max_total=int(max_total) if max_total.strip() else None,
                                  interleave=bool(interleave), gap_mm=gap, margin_mm=margin, fit="fit" if fit == "fit" else "fill",
-                                 labels=bool(labels), border=bool(border), landscape_mode=bool(landscape_mode))
+                                 labels=bool(labels), border=bool(border), landscape_mode=bool(landscape_mode), cycle=bool(cycle),
+                                 people=people or None, name_pos=name_pos if name_pos in ("bottom", "top", "below") else "bottom")
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception:
