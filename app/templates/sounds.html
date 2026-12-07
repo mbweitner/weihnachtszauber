@@ -47,7 +47,7 @@ function sync(){const sel=Sel.get();cards.forEach(c=>{const on=sel.includes(+c.d
 Object.values(f).forEach(e=>e.addEventListener('input',filter));
 cards.forEach(c=>{c.querySelector('input').onchange=e=>{Sel.toggle(+c.dataset.id,e.target.checked);sync()};
   c.querySelector('.play').onclick=()=>{let a=c.querySelector('audio');if(!a){a=document.createElement('audio');a.controls=true;a.src='/audio/'+c.dataset.id;c.querySelector('.t').appendChild(a)}a.play()};
-  c.querySelector('.srv').onclick=()=>fetch('/sounds/'+c.dataset.id+'/testen',{method:'POST'})});
+  c.querySelector('.srv').onclick=()=>fetch('/sounds/'+c.dataset.id+'/testen',{method:'POST'}).then(()=>window.srvPoll&&srvPoll())});
 $('allvis').onclick=()=>{const sel=Sel.get();cards.filter(c=>!c.hidden).forEach(c=>{const id=+c.dataset.id;if(!sel.includes(id))sel.push(id)});Sel.set(sel);sync()};
 $('clear').onclick=()=>{Sel.set([]);sync()};
 filter();sync();

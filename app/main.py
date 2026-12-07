@@ -14,6 +14,7 @@ from fastapi.templating import Jinja2Templates
 
 from . import db as database
 from . import player
+from .pdf import make_pdf
 from .db import AUDIO_DIR, db
 from .naming import KIND_TITLE, make_label, parse_filename, sort_key
 
@@ -417,3 +418,60 @@ def verbinden(request: Request):
     cert = Path("certs/rootCA.pem").exists()
     return render(request, "verbinden.html", addr=addr, addr_qr=qr_svg(addr), ca_url=f"{addr}/ca.crt",
                   ca_qr=qr_svg(f"{addr}/ca.crt") if cert and addr.startswith("https") else None, configured=configured, current=str(request.base_url).rstrip("/"))
+
+
+@app.get("/api/player")
+def player_status():
+    return {"status": player.status()}
+
+
+@app.post("/api/player/pause")
+def player_pause():
+    return {"status": player.pause()}
+
+
+@app.post("/api/player/stop")
+def player_stop():
+    player.stop()
+    return {"status": "stopped"}
+
+
+@app.get("/api/tags/{token}")
+def api_tag_info(token: str):
+    """Infos zu einem Sticker (für die Auslese-Ansicht)."""
+    with db() as c:
+        t = next((r for r in tag_rows(c) if r["token"] == token), None)
+    if not t:
+        return JSONResponse({"bekannt": False}, status_code=404)
+    return {"bekannt": True, "token": token, "sound": t["sound_label"], "note": t["note"], "status": status(t),
+            "plays": t["plays"], "last_played": t["last_played"], "created": t["created"], "written_at": t["written_at"],
+            "locked": bool(t["locked"])}
+
+
+@app.get("/pdf", response_class=HTMLResponse)
+def pdf_page(request: Request):
+    return render(request, "pdf.html")
+
+
+@app.post("/pdf")
+async def pdf_create(files: list[UploadFile] = File(...), width: float = Form(40), height: float = Form(40),
+                     repeat: int = Form(1), max_total: str = Form(""), interleave: str = Form(""), gap: float = Form(4),
+                     margin: float = Form(10), fit: str = Form("fill"), labels: str = Form(""), border: str = Form(""),
+                     landscape_mode: str = Form("")):
+    imgs = []
+    for f in files:
+        data = await f.read()
+        if data and f.filename:
+            imgs.append((f.filename, data))
+    if len(imgs) > 300:
+        raise HTTPException(400, "Maximal 300 Bilder")
+    try:
+        pdf, n, pages = make_pdf(imgs, width, height, repeat=repeat, max_total=int(max_total) if max_total.strip() else None,
+                                 interleave=bool(interleave), gap_mm=gap, margin_mm=margin, fit="fit" if fit == "fit" else "fill",
+                                 labels=bool(labels), border=bool(border), landscape_mode=bool(landscape_mode))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception:
+        raise HTTPException(400, "Mindestens ein Bild konnte nicht gelesen werden (JPG/PNG/WebP verwenden).")
+    return Response(pdf, media_type="application/pdf", headers={
+        "Content-Disposition": "inline; filename=weihnachtszauber-bilder.pdf", "X-Bilder": str(n), "X-Seiten": str(pages)})

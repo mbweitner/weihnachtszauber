@@ -1,5 +1,6 @@
 {% extends "base.html" %}{% block title %}Schreiben{% endblock %}{% block body %}
-<h1>Auswahl auf Sticker schreiben</h1>
+<div class="row" role="tablist" style="margin-top:1rem"><button id="tabw" class="primary" role="tab">Schreiben</button><button id="tabi" role="tab">Sticker prüfen &amp; zurücksetzen</button></div>
+<h1 id="h1w">Auswahl auf Sticker schreiben</h1>
 <div id="setup">
   <p class="muted">Die Sounds werden der Reihe nach je einem Sticker zugeordnet. Auswahl und Filter im Tab „Sounds“.</p>
   <div id="nonfc" class="notice" hidden>Web NFC fehlt (Android + Chrome + https nötig). Du kannst Sticker nur anlegen und per CSV mit „NFC Tools“ beschreiben.</div>
@@ -20,8 +21,24 @@
   <p id="msg" aria-live="polite"></p>
   <div class="row" style="justify-content:center"><button id="skip">Überspringen</button><button id="retry" hidden>Nochmal</button><button id="abort" class="danger">Abbrechen</button></div>
 </div>
+<div id="inspect" hidden>
+  <h1>Sticker prüfen &amp; zurücksetzen</h1>
+  <div id="inonfc" class="notice" hidden>Web NFC fehlt (Android + Chrome + https nötig).</div>
+  <p class="muted">Sticker ans Handy halten: Alle Angaben, die der Browser liefert, werden angezeigt. Anschließend lässt er sich leeren, damit er neu beschrieben werden kann.</p>
+  <p><button class="primary big" id="iscan">📡 Sticker auslesen</button></p>
+  <div id="iout"></div>
+  <div id="ireset" class="card" hidden>
+    <b>Zurücksetzen / formatieren</b>
+    <p class="muted">Schreibt eine leere NDEF-Nachricht (formatiert auch noch unbeschriebene Sticker). Gesperrte Sticker lassen sich nicht zurücksetzen – das ist ein dauerhafter Schreibschutz des Chips.</p>
+    <label class="check" id="idelrow"><input type="checkbox" id="idel" checked> Eintrag in der Datenbank ebenfalls löschen</label>
+    <p><button class="danger big" id="idoreset">Jetzt zurücksetzen – Sticker erneut ans Handy halten</button></p>
+  </div>
+</div>
 <script>
 const $=id=>document.getElementById(id);
+function tab(w){const i=w=='i';$('inspect').hidden=!i;$('setup').hidden=i||running;$('h1w').hidden=i;$('tabi').classList.toggle('primary',i);$('tabw').classList.toggle('primary',!i)}
+let running=false;
+$('tabw').onclick=()=>tab('w');$('tabi').onclick=()=>tab('i');
 let info={};
 if(!('NDEFReader' in window)){$('nonfc').hidden=false;$('go').disabled=true}
 $('mode').onchange=()=>$('lockrow').hidden=$('mode').value=='alt';
@@ -47,7 +64,7 @@ const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/js
 async function run(kind){
   const items=Sel.get().slice(), dup=$('dup').checked, lock=$('lock').checked&&$('mode').value=='neu';
   if(lock&&kind=='write'&&!confirm('Sticker wirklich DAUERHAFT schreibschützen? Das ist nie wieder rückgängig zu machen.'))return;
-  $('setup').hidden=true;$('run').hidden=false;let done=0,skipped=0;
+  running=true;$('setup').hidden=true;$('run').hidden=false;let done=0,skipped=0;
   for(let i=0;i<items.length;i++){
     const s=info[items[i]];$('of').textContent='Sticker '+(i+1)+' von '+items.length;$('bar').style.width=(i/items.length*100)+'%';$('now').textContent=s.label;
     $('retry').hidden=true;$('ring').hidden=kind=='only';
@@ -83,5 +100,46 @@ function finish(done,skipped,pos){
   $('msg').innerHTML='<a class="btn primary big" href="/tags">Zu den Stickern</a>';$('skip').hidden=$('retry').hidden=$('abort').hidden=true}
 $('go').onclick=()=>run('write');$('only').onclick=()=>run('only');
 load();
+
+/* ---- Sticker prüfen / zurücksetzen ---- */
+if(!('NDEFReader' in window)){$('inonfc').hidden=false;$('iscan').disabled=true}
+let lastTag=null,scanCtl=null;
+const dec=(r)=>{try{return new TextDecoder(r.encoding||'utf-8').decode(r.data)}catch(e){return ''}};
+function row(k,v,cls){return `<div class="stat"><div class="n"><b>${esc(k)}</b></div><div style="flex:1;overflow-wrap:anywhere" class="${cls||''}">${v}</div></div>`}
+async function showTag(e){
+  const recs=[...e.message.records];let bytes=0;
+  const uid=e.serialNumber||'';const uidb=uid?uid.split(':').length:0;
+  let token=null;
+  const recHtml=recs.map((r,i)=>{bytes+=r.data?r.data.byteLength:0;const t=dec(r);const m=t.match(/\/t\/([A-Za-z0-9]+)/);if(m)token=m[1];
+    return `<div class="card" style="margin:.4rem 0"><b>Eintrag ${i+1}: ${esc(r.recordType)}</b>${r.mediaType?' ('+esc(r.mediaType)+')':''}<br><span class="tok">${esc(t)||'–'}</span><br><small class="muted">${r.data?r.data.byteLength:0} Bytes${r.lang?' · Sprache '+esc(r.lang):''}</small></div>`}).join('');
+  let h='<div class="card">'+row('UID',uid?'<span class="tok">'+esc(uid.toUpperCase())+'</span>':'nicht verfügbar')
+   +row('Chip-Typ',uidb==7&&uid.toLowerCase().startsWith('04')?'vermutlich NTAG21x (NXP, 7-Byte-UID) – genaue Variante (213/215/216) liefert der Browser nicht':'unbekannt')
+   +row('Speicher','vom Browser nicht lesbar (NTAG215: 504 Byte Nutzspeicher)')
+   +row('Genutzt (Nutzdaten)',bytes+' Bytes in '+recs.length+' Eintrag'+(recs.length==1?'':'e'))
+   +row('Schreibschutz','vom Browser nicht lesbar – zeigt sich beim Zurücksetzen (gesperrt = Fehlermeldung)')
+   +row('Inhalt',recs.length?'':'leer / unformatiert')+'</div>'+recHtml;
+  $('ireset').hidden=false;$('idelrow').hidden=true;lastTag={token:null};
+  if(token){const r=await fetch('/api/tags/'+token);
+    if(r.ok){const d=await r.json();lastTag={token};$('idelrow').hidden=false;
+      h+='<div class="card"><b>🎄 Weihnachtszauber-Sticker</b>'+row('Token','<span class="tok">'+esc(token)+'</span>')+row('Sound',esc(d.sound||'kein Sound'))
+        +row('Notiz',esc(d.note||'–'))+row('Status',esc(d.status))+row('Wiedergaben',d.plays+'×'+(d.last_played?' · zuletzt '+esc(d.last_played):''))
+        +row('Geschrieben',esc(d.written_at||'–'))+row('Gesperrt (laut Datenbank)',d.locked?'🔒 ja':'nein')+'</div>'}
+    else h+='<div class="notice">Token <span class="tok">'+esc(token)+'</span> ist in dieser Datenbank nicht bekannt (anderer Server oder gelöscht).</div>'}
+  $('iout').innerHTML=h}
+$('iscan').onclick=async()=>{
+  if(scanCtl)scanCtl.abort();scanCtl=new AbortController();$('iout').innerHTML='<div class="notice">Sticker ans Handy halten …</div>';
+  try{const n=new NDEFReader();await n.scan({signal:scanCtl.signal});
+    n.onreading=e=>{showTag(e);scanCtl.abort()};
+    n.onreadingerror=()=>{$('iout').innerHTML='<div class="notice err">Sticker erkannt, aber nicht lesbar (andere Formatierung?). Du kannst ihn trotzdem zurücksetzen.</div>';$('ireset').hidden=false;$('idelrow').hidden=true;lastTag={token:null}}
+  }catch(err){$('iout').innerHTML='<div class="notice err">'+esc(err.message)+'</div>'}};
+$('idoreset').onclick=async()=>{
+  if(!confirm('Sticker leeren? Der Inhalt geht verloren.'))return;
+  const b=$('idoreset');b.disabled=true;b.textContent='Sticker ans Handy halten …';
+  try{await new NDEFReader().write({records:[{recordType:'empty'}]},{overwrite:true});
+    if(lastTag&&lastTag.token&&$('idel').checked)await fetch('/api/tags/'+lastTag.token+'/loeschen',{method:'POST'});
+    $('iout').innerHTML='<div class="notice ok">✅ Sticker zurückgesetzt. Er kann jetzt neu beschrieben werden.</div>';$('ireset').hidden=true;lastTag=null;
+  }catch(err){const locked=/NotAllowed|Network|read.?only|lock/i.test(err.name+' '+err.message);
+    $('iout').insertAdjacentHTML('afterbegin','<div class="notice err">'+(locked?'Zurücksetzen nicht möglich: Der Sticker ist vermutlich <b>dauerhaft schreibgeschützt</b> (gesperrt) – das lässt sich nicht aufheben. ':'Zurücksetzen fehlgeschlagen. Sticker näher/ruhig halten und nochmal versuchen. ')+'<br><small>'+esc(err.name+': '+err.message)+'</small></div>')}
+  b.disabled=false;b.textContent='Jetzt zurücksetzen – Sticker erneut ans Handy halten'};
 </script>
 {% endblock %}

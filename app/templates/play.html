@@ -5,13 +5,31 @@
 {% elif not tag.sound_id %}
   <h1>🎁</h1><p>Hier ist noch nichts hinterlegt.</p>
 {% else %}
-  <h1>🎄</h1>
+  <h1 id="tree">🎄</h1>
   {% if out == 'server' and not admin %}
-    <p>Wird auf dem Lautsprecher abgespielt …</p>
-    <button class="playbtn" onclick="fetch('/t/{{ token }}/server-abspielen',{method:'POST'})">▶ Nochmal</button>
+    <p id="state">Wird auf dem Lautsprecher abgespielt …</p>
+    <button class="playbtn" id="again">▶ Nochmal</button>
+    <div class="ctl"><button id="pause">⏸ Pause</button><button id="stop">⏹ Stopp</button></div>
+    <script>
+    const st=document.getElementById('state'),pb=document.getElementById('pause');
+    const upd=s=>{pb.textContent=s=='paused'?'▶ Weiter':'⏸ Pause';st.textContent={playing:'Wird auf dem Lautsprecher abgespielt …',paused:'Pausiert',stopped:'Gestoppt'}[s]};
+    const call=async u=>upd((await (await fetch(u,{method:'POST'})).json()).status);
+    pb.onclick=()=>call('/api/player/pause');document.getElementById('stop').onclick=()=>call('/api/player/stop');
+    document.getElementById('again').onclick=async()=>{await fetch('/t/{{ token }}/server-abspielen',{method:'POST'});upd('playing')};
+    setInterval(async()=>upd((await (await fetch('/api/player')).json()).status),1500);
+    </script>
   {% else %}
     <audio id="a" src="/audio/{{ tag.sound_id }}" preload="auto"></audio>
-    <button class="playbtn" id="b" onclick="var a=document.getElementById('a');a.currentTime=0;a.play();fetch('/t/{{ token }}/gespielt',{method:'POST',body:new URLSearchParams({via:'handy'})})">▶ Abspielen</button>
+    <button class="playbtn" id="b">▶ Abspielen</button>
+    <div class="ctl"><button id="pause" disabled>⏸ Pause</button><button id="stop" disabled>⏹ Stopp</button></div>
+    <script>
+    const a=document.getElementById('a'),pb=document.getElementById('pause'),sb=document.getElementById('stop');
+    const sync=()=>{pb.disabled=sb.disabled=a.paused&&a.currentTime==0;pb.textContent=(a.paused&&a.currentTime>0&&!a.ended)?'▶ Weiter':'⏸ Pause'};
+    ['play','pause','ended','timeupdate'].forEach(e=>a.addEventListener(e,sync));
+    document.getElementById('b').onclick=()=>{a.currentTime=0;a.play();fetch('/t/{{ token }}/gespielt',{method:'POST',body:new URLSearchParams({via:'handy'})})};
+    pb.onclick=()=>a.paused?a.play():a.pause();
+    sb.onclick=()=>{a.pause();a.currentTime=0;sync()};
+    </script>
   {% endif %}
 {% endif %}
 {% if tag and (admin or not tag.sound_id) %}
@@ -25,4 +43,10 @@
   </form>
 {% endif %}
 </div>
+<script>
+/* Verstecktes Easter-Egg: 10 schnelle Tipps auf den Baum führen zur Startseite */
+(function(){const t=document.getElementById('tree');if(!t)return;let n=0,last=0;
+ t.style.userSelect='none';t.style.webkitTapHighlightColor='transparent';
+ t.addEventListener('click',()=>{const now=Date.now();n=(now-last<2000)?n+1:1;last=now;if(n>=10)location.href='/'})})();
+</script>
 {% endblock %}

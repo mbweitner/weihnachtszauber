@@ -13,8 +13,17 @@
   <a href="/sounds" class="{{ 'on' if p.startswith('/sounds') }}"><b>🎙</b>Sounds</a>
   <a href="/schreiben" class="{{ 'on' if p.startswith('/schreiben') }}"><b>📲</b>Schreiben</a>
   <a href="/tags" class="{{ 'on' if p.startswith('/tags') }}"><b>🏷</b>Sticker</a>
+  <a href="/pdf" class="{{ 'on' if p.startswith('/pdf') }}"><b>🖨</b>PDF</a>
   <a href="/statistik" class="{{ 'on' if p.startswith('/statistik') }}"><b>📊</b>Statistik</a>
 </nav>
 {% endif %}
+{% if not bare %}<div class="srvbar" id="srvbar" hidden role="status"><span>🔊 Läuft am PC</span><button id="srvpause">⏸ Pause</button><button id="srvstop">⏹ Stopp</button></div>{% endif %}
 <main>{% block body %}{% endblock %}</main>
-</body></html>
+<script>
+(function(){const b=document.getElementById('srvbar');if(!b)return;
+ const pb=document.getElementById('srvpause');
+ async function poll(){try{const s=(await (await fetch('/api/player')).json()).status;b.hidden=s=='stopped';b.dataset.s=s;pb.textContent=s=='paused'?'▶ Weiter':'⏸ Pause'}catch(e){}}
+ pb.onclick=async()=>{await fetch('/api/player/pause',{method:'POST'});poll()};
+ document.getElementById('srvstop').onclick=async()=>{await fetch('/api/player/stop',{method:'POST'});poll()};
+ window.srvPoll=poll;poll();setInterval(poll,1500);})();
+</script></body></html>
