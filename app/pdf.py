@@ -1,13 +1,17 @@
 """A4-PDF mit Bildern in einheitlicher Größe, automatisch angeordnet (Logik angelehnt an das tiptoi-Tool)."""
 import io
 import math
+from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image, ImageOps
+from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.pdfmetrics import stringWidth
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
 
@@ -61,28 +65,130 @@ def prepare(data, w_pt, h_pt, mode):
     return ImageReader(buf)
 
 
-def _name_on_image(c, name, x, y, w, h, pos):
-    """Name als weißes, halbtransparentes Band mit dunkler Schrift unten oder oben auf dem Bild."""
-    band = min(h * 0.28, 14 * mm)
-    by = y if pos == "bottom" else y + h - band
-    c.saveState()
-    c.setFillColorRGB(1, 1, 1, alpha=.82)
-    c.rect(x, by, w, band, stroke=0, fill=1)
-    c.restoreState()
-    size = band * 0.62
-    while size > 5 and stringWidth(name, "Helvetica-Bold", size) > w * 0.92:
+STANDARD_FONTS = {
+    "Helvetica": "Helvetica (Sans)", "Helvetica-Bold": "Helvetica fett", "Helvetica-Oblique": "Helvetica kursiv",
+    "Times-Roman": "Times (Serif)", "Times-Bold": "Times fett", "Times-Italic": "Times kursiv",
+    "Courier": "Courier (Schreibmaschine)", "Courier-Bold": "Courier fett",
+}
+_font_cache = None
+
+
+def system_fonts():
+    """TrueType-Schriften des PCs (Ubuntu: /usr/share/fonts, ~/.fonts): {Schlüssel: Pfad}."""
+    global _font_cache
+    if _font_cache is None:
+        found = {}
+        for root in ("/usr/share/fonts/truetype", str(Path.home() / ".fonts"), str(Path.home() / ".local/share/fonts")):
+            for f in sorted(Path(root).rglob("*.ttf")) if Path(root).exists() else []:
+                found.setdefault("ttf:" + f.stem, str(f))
+        _font_cache = found
+    return _font_cache
+
+
+def list_fonts():
+    """[(schlüssel, anzeigename)] – eingebaute Schriften plus Schriften des PCs (mit Umlauten/Unicode)."""
+    return list(STANDARD_FONTS.items()) + [(k, k[4:]) for k in system_fonts()]
+
+
+def resolve_font(key):
+    if key in STANDARD_FONTS:
+        return key
+    path = system_fonts().get(key)
+    if not path:
+        return "Helvetica-Bold"
+    if key not in pdfmetrics.getRegisteredFontNames():
+        try:
+            pdfmetrics.registerFont(TTFont(key, path))
+        except Exception:
+            return "Helvetica-Bold"
+    return key
+
+
+@dataclass
+class NameStyle:
+    font: str = "Helvetica-Bold"
+    size_mode: str = "auto"      # auto = passt sich dem Bild an, fixed = feste Größe in pt
+    size: float = 14
+    color: str = "#1a261f"
+    bg: str = "light"            # none | light | dark | custom
+    bg_color: str = "#ffffff"
+    bg_opacity: float = .82
+    vpos: str = "bottom"         # top | middle | bottom | below (unter dem Bild)
+    hpos: str = "center"         # left | center | right
+    rotation: int = 0            # Schreibrichtung: 0, 90 (aufwärts), 180 (kopfüber), 270 (abwärts)
+    upper: bool = False
+
+
+def _color(hexstr, default="#000000"):
+    try:
+        return colors.HexColor(hexstr)
+    except Exception:
+        return colors.HexColor(default)
+
+
+def _fit(text, font, size, max_len):
+    while size > 4 and stringWidth(text, font, size) > max_len:
         size -= 0.5
-    c.setFillColorRGB(.1, .15, .12)
-    c.setFont("Helvetica-Bold", size)
-    c.drawCentredString(x + w / 2, by + (band - size * 0.72) / 2, name)
+    return size
+
+
+def draw_name(c, text, x, y, w, h, st: NameStyle, label_h=0):
+    """Name zeichnen. (x, y) = linke untere Ecke des Bildes, w/h Bildgröße."""
+    if st.upper:
+        text = text.upper()
+    font = resolve_font(st.font)
+    fg = _color(st.color)
+    pad = 2 * mm
+    if st.vpos == "below":  # Beschriftungszeile unter dem Bild, immer waagerecht
+        L = w - 2 * pad
+        size = _fit(text, font, st.size if st.size_mode == "fixed" else label_h * .62, L)
+        c.setFillColor(fg); c.setFont(font, size)
+        by = y - label_h + (label_h - size * .72) / 2
+        {"left": lambda: c.drawString(x + pad, by, text), "right": lambda: c.drawRightString(x + w - pad, by, text)
+         }.get(st.hpos, lambda: c.drawCentredString(x + w / 2, by, text))()
+        return
+    vertical = st.rotation in (90, 270)
+    base = (min(h * .28, 14 * mm) if st.size_mode == "auto" else min(st.size * 1.5, (w if vertical else h) * .6))
+    bw, bh = (base, h) if vertical else (w, base)
+    if vertical:
+        bx = {"left": x, "right": x + w - bw}.get(st.hpos, x + (w - bw) / 2); by = y
+    else:
+        bx = x; by = {"top": y + h - bh, "middle": y + (h - bh) / 2}.get(st.vpos, y)
+    if st.bg != "none":
+        bgc = {"light": colors.white, "dark": colors.HexColor("#142018")}.get(st.bg) or _color(st.bg_color, "#ffffff")
+        c.saveState(); c.setFillColor(bgc, alpha=max(0, min(1, st.bg_opacity))); c.rect(bx, by, bw, bh, stroke=0, fill=1); c.restoreState()
+    L, T = (bh, bw) if vertical else (bw, bh)
+    size = _fit(text, font, st.size if st.size_mode == "fixed" else T * .62, L - 2 * pad)
+    align = "center" if vertical else st.hpos
+    if st.rotation == 180:
+        align = {"left": "right", "right": "left"}.get(align, align)
+    c.saveState()
+    c.translate(bx + bw / 2, by + bh / 2); c.rotate(st.rotation)
+    c.setFillColor(fg); c.setFont(font, size)
+    ty = -size * .35
+    {"left": lambda: c.drawString(-L / 2 + pad, ty, text), "right": lambda: c.drawRightString(L / 2 - pad, ty, text)
+     }.get(align, lambda: c.drawCentredString(0, ty, text))()
+    c.restoreState()
+
+
+def draw_cell(c, reader, x, y_top, w, h, person, st, label_h, caption=None, border=True):
+    c.drawImage(reader, x, y_top - h, w, h)
+    if border:
+        c.setStrokeColorRGB(.6, .6, .6); c.setLineWidth(.3); c.rect(x, y_top - h, w, h)
+    if person:
+        draw_name(c, person, x, y_top - h, w, h, st, label_h)
+    elif caption:
+        c.setFillColorRGB(0, 0, 0); c.setFont("Helvetica", 8)
+        c.drawCentredString(x + w / 2, y_top - h - 4.5 * mm, caption)
 
 
 def make_pdf(images, width_mm, height_mm, repeat=1, max_total=None, interleave=False, gap_mm=4, margin_mm=10,
-             fit="fill", labels=False, border=True, landscape_mode=False, cycle=False, people=None, name_pos="bottom"):
+             fit="fill", labels=False, border=True, landscape_mode=False, cycle=False, people=None, style=None):
     """images: Liste (dateiname, bytes). Gibt (pdf_bytes, anzahl_bilder, anzahl_seiten) zurück."""
+    st = style or NameStyle()
     page_w, page_h = landscape(A4) if landscape_mode else A4
     w, h, gap, margin = width_mm * mm, height_mm * mm, gap_mm * mm, margin_mm * mm
-    name_below = bool(people) and name_pos == "below"
+    name_below = bool(people) and st.vpos == "below"
     label_h = 6 * mm if (labels or name_below) else 0
     cols, rows = grid(page_w, page_h, margin, gap, w, h, label_h)
     if not cols or not rows:
@@ -95,7 +201,6 @@ def make_pdf(images, width_mm, height_mm, repeat=1, max_total=None, interleave=F
     c = canvas.Canvas(out, pagesize=(page_w, page_h))
     c.setTitle("Weihnachtszauber Bilder")
     per_page = cols * rows
-    # Raster mittig auf der Seite
     gw = cols * w + (cols - 1) * gap
     gh = rows * (h + label_h) + (rows - 1) * gap
     x0, y0 = (page_w - gw) / 2, page_h - (page_h - gh) / 2
@@ -105,19 +210,29 @@ def make_pdf(images, width_mm, height_mm, repeat=1, max_total=None, interleave=F
         if pos and slot == 0:
             c.showPage()
         col, row = slot % cols, slot // cols
-        x = x0 + col * (w + gap)
-        y_top = y0 - row * (h + label_h + gap)
         if idx not in readers:
             readers[idx] = prepare(images[idx][1], w, h, fit)
-        c.drawImage(readers[idx], x, y_top - h, w, h)
-        if border:
-            c.setStrokeColorRGB(.6, .6, .6); c.setLineWidth(.3); c.rect(x, y_top - h, w, h)
-        if person and not name_below:
-            _name_on_image(c, person, x, y_top - h, w, h, name_pos)
-        if labels or name_below:
-            text = person if name_below else Path(images[idx][0]).stem
-            c.setFillColorRGB(0, 0, 0)
-            c.setFont("Helvetica-Bold" if name_below else "Helvetica", 9 if name_below else 8)
-            c.drawCentredString(x + w / 2, y_top - h - 4.5 * mm, text[:int(w / 4)])
+        draw_cell(c, readers[idx], x0 + col * (w + gap), y0 - row * (h + label_h + gap), w, h, person, st, label_h,
+                  caption=Path(images[idx][0]).stem[:int(w / 4)] if labels else None, border=border)
     c.save()
     return out.getvalue(), len(seq), pages
+
+
+def make_preview(image_bytes, width_mm, height_mm, person, style=None, fit="fill", border=True, width_px=640):
+    """Vorschau (PNG) einer einzelnen Zelle, exakt wie im PDF gezeichnet."""
+    import pypdfium2 as pdfium
+    st = style or NameStyle()
+    w, h = width_mm * mm, height_mm * mm
+    label_h = 6 * mm if (person and st.vpos == "below") else 0
+    if not image_bytes:  # Beispielbild: Farbverlauf
+        img = Image.linear_gradient("L").resize((400, 400)).convert("RGB")
+        img = ImageOps.colorize(img.convert("L"), "#1f5a3f", "#e57a8a")
+        b = io.BytesIO(); img.save(b, "PNG"); image_bytes = b.getvalue()
+    out = io.BytesIO()
+    c = canvas.Canvas(out, pagesize=(w + 4, h + label_h + 4))
+    draw_cell(c, prepare(image_bytes, w, h, fit), 2, h + label_h + 2, w, h, person, st, label_h, border=border)
+    c.save()
+    page = pdfium.PdfDocument(out.getvalue())[0]
+    bitmap = page.render(scale=width_px / (w + 4))
+    png = io.BytesIO(); bitmap.to_pil().save(png, "PNG")
+    return png.getvalue()

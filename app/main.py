@@ -14,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 
 from . import db as database
 from . import player
-from .pdf import make_pdf
+from .pdf import NameStyle, list_fonts, make_pdf, make_preview
 from .db import AUDIO_DIR, db
 from .naming import KIND_TITLE, make_label, parse_filename, sort_key
 
@@ -448,37 +448,70 @@ def api_tag_info(token: str):
             "locked": bool(t["locked"])}
 
 
+def _f(form, key, default, cast=str):
+    try:
+        v = form.get(key)
+        return cast(v) if v not in (None, "") else default
+    except (TypeError, ValueError):
+        return default
+
+
+def parse_style(form):
+    one = lambda k, allowed, d: form.get(k) if form.get(k) in allowed else d
+    return NameStyle(
+        font=form.get("font") or "Helvetica-Bold",
+        size_mode=one("size_mode", ("auto", "fixed"), "auto"), size=max(4, min(120, _f(form, "size", 14, float))),
+        color=form.get("color") or "#1a261f", bg=one("bg", ("none", "light", "dark", "custom"), "light"),
+        bg_color=form.get("bg_color") or "#ffffff", bg_opacity=max(0, min(1, _f(form, "bg_opacity", .82, float))),
+        vpos=one("vpos", ("top", "middle", "bottom", "below"), "bottom"), hpos=one("hpos", ("left", "center", "right"), "center"),
+        rotation=_f(form, "rotation", 0, int) if _f(form, "rotation", 0, int) in (0, 90, 180, 270) else 0, upper=bool(form.get("upper")))
+
+
 @app.get("/pdf", response_class=HTMLResponse)
 def pdf_page(request: Request):
-    return render(request, "pdf.html")
+    return render(request, "pdf.html", fonts=list_fonts())
 
 
 @app.post("/pdf")
-async def pdf_create(files: list[UploadFile] = File(...), width: float = Form(40), height: float = Form(40),
-                     repeat: int = Form(1), max_total: str = Form(""), interleave: str = Form(""), gap: float = Form(4),
-                     margin: float = Form(10), fit: str = Form("fill"), labels: str = Form(""), border: str = Form(""),
-                     landscape_mode: str = Form(""), cycle: str = Form(""), names: list[str] = Form([]),
-                     counts: list[str] = Form([]), name_pos: str = Form("bottom")):
+async def pdf_create(request: Request):
+    form = await request.form()
     imgs = []
-    for f in files:
-        data = await f.read()
-        if data and f.filename:
+    for f in form.getlist("files"):
+        data = await f.read() if hasattr(f, "read") else b""
+        if data and getattr(f, "filename", ""):
             imgs.append((f.filename, data))
     people = []
-    for n, k in zip(names, counts):
+    for n, k in zip(form.getlist("names"), form.getlist("counts")):
         n = n.strip()
         if n and k.strip().isdigit() and int(k) > 0:
             people.append((n, min(int(k), 500)))
     if len(imgs) > 300:
         raise HTTPException(400, "Maximal 300 Bilder")
+    mt = form.get("max_total", "")
     try:
-        pdf, n, pages = make_pdf(imgs, width, height, repeat=repeat, max_total=int(max_total) if max_total.strip() else None,
-                                 interleave=bool(interleave), gap_mm=gap, margin_mm=margin, fit="fit" if fit == "fit" else "fill",
-                                 labels=bool(labels), border=bool(border), landscape_mode=bool(landscape_mode), cycle=bool(cycle),
-                                 people=people or None, name_pos=name_pos if name_pos in ("bottom", "top", "below") else "bottom")
+        pdf, n, pages = make_pdf(
+            imgs, _f(form, "width", 40, float), _f(form, "height", 40, float), repeat=_f(form, "repeat", 1, int),
+            max_total=int(mt) if mt.strip().isdigit() else None, interleave=bool(form.get("interleave")),
+            gap_mm=_f(form, "gap", 4, float), margin_mm=_f(form, "margin", 10, float),
+            fit="fit" if form.get("fit") == "fit" else "fill", labels=bool(form.get("labels")), border=bool(form.get("border")),
+            landscape_mode=bool(form.get("landscape_mode")), cycle=bool(form.get("cycle")), people=people or None, style=parse_style(form))
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception:
         raise HTTPException(400, "Mindestens ein Bild konnte nicht gelesen werden (JPG/PNG/WebP verwenden).")
     return Response(pdf, media_type="application/pdf", headers={
         "Content-Disposition": "inline; filename=weihnachtszauber-bilder.pdf", "X-Bilder": str(n), "X-Seiten": str(pages)})
+
+
+@app.post("/pdf/vorschau")
+async def pdf_preview(request: Request):
+    """PNG-Vorschau einer Zelle (erstes Bild + Name) mit den aktuellen Einstellungen."""
+    form = await request.form()
+    f = form.get("files")
+    data = await f.read() if hasattr(f, "read") else None
+    try:
+        png = make_preview(data or None, _f(form, "width", 40, float), _f(form, "height", 40, float), (form.get("preview_name") or "").strip() or None,
+                           parse_style(form), fit="fit" if form.get("fit") == "fit" else "fill", border=bool(form.get("border")))
+    except Exception as e:
+        raise HTTPException(400, f"Vorschau nicht möglich: {e}")
+    return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
