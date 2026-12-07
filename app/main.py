@@ -309,7 +309,7 @@ async def api_create_tag(request: Request):
         recipient = (body.get("recipient") or "").strip()
         if not recipient and sid:  # Standard: Name aus dem Sound (z. B. "Lian")
             recipient = c.execute("SELECT name FROM sounds WHERE id=?", (sid,)).fetchone()["name"] or ""
-        c.execute("INSERT INTO tags(token,sound_id,note,gift,recipient) VALUES(?,?,?,?,?)",
+        c.execute("INSERT INTO tags(token,sound_id,note,gift,recipient,no) VALUES(?,?,?,?,?,(SELECT COALESCE(MAX(no),0)+1 FROM tags))",
                   (token, sid, body.get("note", ""), (body.get("gift") or "").strip(), recipient))
         label = c.execute("SELECT label FROM sounds WHERE id=?", (sid,)).fetchone() if sid else None
     return {"token": token, "url": tag_url(request, s, token), "label": label["label"] if label else None}
@@ -383,9 +383,9 @@ def export_csv(request: Request):
         tags = tag_rows(c)
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
-    w.writerow(["token", "url", "sound", "für wen", "geschenk", "notiz", "status"])
+    w.writerow(["nr", "token", "url", "sound", "für wen", "geschenk", "notiz", "status"])
     for t in tags:
-        w.writerow([t["token"], tag_url(request, s, t["token"]), t["sound_label"] or "", t["recipient"], t["gift"], t["note"], status(t)])
+        w.writerow([t["no"], t["token"], tag_url(request, s, t["token"]), t["sound_label"] or "", t["recipient"], t["gift"], t["note"], status(t)])
     return Response("﻿" + buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": "attachment; filename=weihnachtszauber-sticker.csv"})
 
@@ -432,7 +432,7 @@ def api_tag_info(token: str):
         t = next((r for r in tag_rows(c) if r["token"] == token), None)
     if not t:
         return JSONResponse({"bekannt": False}, status_code=404)
-    return {"bekannt": True, "token": token, "sound": t["sound_label"], "note": t["note"], "gift": t["gift"], "recipient": t["recipient"], "unlock_date": t["unlock_date"], "status": status(t),
+    return {"bekannt": True, "token": token, "sound": t["sound_label"], "note": t["note"], "no": t["no"], "gift": t["gift"], "recipient": t["recipient"], "unlock_date": t["unlock_date"], "status": status(t),
             "plays": t["plays"], "last_played": t["last_played"], "created": t["created"], "written_at": t["written_at"],
             "locked": bool(t["locked"])}
 
@@ -458,7 +458,9 @@ def parse_style(form):
 
 @app.get("/pdf", response_class=HTMLResponse)
 def pdf_page(request: Request):
-    return render(request, "pdf.html", fonts=list_fonts())
+    with db() as c:
+        next_no = c.execute("SELECT COALESCE(MAX(no),0)+1 FROM tags").fetchone()[0]
+    return render(request, "pdf.html", fonts=list_fonts(), next_no=next_no)
 
 
 @app.post("/pdf")
@@ -483,7 +485,8 @@ async def pdf_create(request: Request):
             max_total=int(mt) if mt.strip().isdigit() else None, interleave=bool(form.get("interleave")),
             gap_mm=_f(form, "gap", 4, float), margin_mm=_f(form, "margin", 10, float),
             fit="fit" if form.get("fit") == "fit" else "fill", labels=bool(form.get("labels")), border=bool(form.get("border")),
-            landscape_mode=bool(form.get("landscape_mode")), cycle=bool(form.get("cycle")), people=people or None, style=parse_style(form))
+            landscape_mode=bool(form.get("landscape_mode")), cycle=bool(form.get("cycle")), people=people or None, style=parse_style(form),
+            num_start=_f(form, "num_start", 1, int) if form.get("num_on") else None, num_pos=form.get("num_pos") or "tl")
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception:
@@ -500,7 +503,8 @@ async def pdf_preview(request: Request):
     data = await f.read() if hasattr(f, "read") else None
     try:
         png = make_preview(data or None, _f(form, "width", 40, float), _f(form, "height", 40, float), (form.get("preview_name") or "").strip() or None,
-                           parse_style(form), fit="fit" if form.get("fit") == "fit" else "fill", border=bool(form.get("border")))
+                           parse_style(form), fit="fit" if form.get("fit") == "fit" else "fill", border=bool(form.get("border")),
+                           number=_f(form, "num_start", 1, int) if form.get("num_on") else None, num_pos=form.get("num_pos") or "tl")
     except Exception as e:
         raise HTTPException(400, f"Vorschau nicht möglich: {e}")
     return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})

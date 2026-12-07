@@ -21,6 +21,11 @@
     <div class="card"><b>Beschriftung</b>
       <label class="check"><input type="checkbox" name="labels"> Dateiname unter dem Bild</label>
       <label class="check"><input type="checkbox" name="border" checked> Rahmen (Schneidehilfe)</label></div>
+    <div class="card"><b>Sticker-Nummer</b>
+      <label class="check"><input type="checkbox" name="num_on"> <span>Fortlaufende Nummer auf jedes Bild drucken</span></label>
+      <label>Beginnt bei</label><input type="number" name="num_start" value="{{ next_no }}" min="1" max="99999">
+      <label>Ecke</label><select name="num_pos"><option value="tl">Oben links</option><option value="tr">Oben rechts</option><option value="bl">Unten links</option><option value="br">Unten rechts</option></select>
+      <small class="muted">Die Sticker haben ebenfalls laufende Nummern (Tab „Sticker“, „Nr.“). Mit passendem Startwert tragen Bild und Sticker dieselbe Nummer.</small></div>
     <div class="card" style="grid-column:1/-1"><b>Namen aufdrucken</b>
       <label class="check"><input type="checkbox" id="usenames"> Namen mit auf die Bilder drucken</label>
       <div id="namebox" hidden>

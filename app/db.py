@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 MIGRATIONS = [
     ("tags", "gift", "TEXT DEFAULT ''"),
     ("tags", "recipient", "TEXT DEFAULT ''"),
+    ("tags", "no", "INTEGER"),  # laufende Sticker-Nummer
     ("tags", "unlock_date", "TEXT"),  # Abspiel-Sperre: frühestens ab diesem Tag (YYYY-MM-DD)
 ]
 
@@ -46,6 +47,11 @@ def init():
         for table, col, ddl in MIGRATIONS:
             if col not in {r["name"] for r in c.execute(f"PRAGMA table_info({table})")}:
                 c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
+        # vorhandene Sticker ohne Nummer fortlaufend durchnummerieren
+        nxt = c.execute("SELECT COALESCE(MAX(no),0) FROM tags").fetchone()[0]
+        for r in c.execute("SELECT rowid FROM tags WHERE no IS NULL ORDER BY created, rowid").fetchall():
+            nxt += 1
+            c.execute("UPDATE tags SET no=? WHERE rowid=?", (nxt, r["rowid"]))
 
 
 @contextmanager
