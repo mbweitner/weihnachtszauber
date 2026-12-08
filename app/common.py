@@ -1,5 +1,6 @@
 """Gemeinsame Helfer für main.py und die Funktions-Router (app/features/*)."""
 import hashlib
+import os
 import re
 import secrets
 from datetime import date, datetime
@@ -13,6 +14,7 @@ from .naming import KIND_TITLE, make_label, parse_filename, sort_key
 
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=HERE / "templates")
+from .security import PUBLIC
 TOOLS = []  # (url, icon, titel, beschreibung) – erscheinen auf der Startseite unter "Werkzeuge"
 
 
@@ -21,13 +23,14 @@ def register_tool(url, icon, title, text=""):
 
 
 def render(request, name, **ctx):
+    status = ctx.pop("status_code", 200)
     with db() as c:
         ctx["settings"] = database.get_settings(c)
-    return templates.TemplateResponse(request, name, ctx)
+    return templates.TemplateResponse(request, name, ctx, status_code=status)
 
 
 def base_url(request, settings):
-    b = (settings.get("base_url") or "").strip().rstrip("/")
+    b = (settings.get("base_url") or os.environ.get("WZ_PUBLIC_URL", "")).strip().rstrip("/")
     return b or str(request.base_url).rstrip("/")
 
 
@@ -41,7 +44,7 @@ def sounds_sorted(c):
 
 def new_token(c):
     while True:
-        t = secrets.token_urlsafe(6).replace("_", "x").replace("-", "y")
+        t = secrets.token_urlsafe(12).replace("_", "x").replace("-", "y")
         if not c.execute("SELECT 1 FROM tags WHERE token=?", (t,)).fetchone():
             return t
 
@@ -93,6 +96,7 @@ def output_for(request, settings):
 
 
 templates.env.globals["tools"] = TOOLS
+templates.env.globals["public"] = PUBLIC
 
 
 def today():

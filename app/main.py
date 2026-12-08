@@ -13,6 +13,8 @@ from fastapi.staticfiles import StaticFiles
 
 from . import db as database
 from . import player
+from . import security
+from .security import PUBLIC
 from .pdf import NameStyle, list_fonts, make_pdf, make_preview
 from .db import AUDIO_DIR, db
 from .common import (base_url, greeting_for, server_muted, log_scan, is_locked, test_mode, today, unlock_date, import_audio, new_token, output_for, register_tool, render, sounds_sorted, status, tag_rows,
@@ -55,6 +57,9 @@ def qr_svg(text):
 @app.on_event("startup")
 def _startup():
     database.init()
+    if PUBLIC:
+        print("\n🌍 Weihnachtszauber läuft im ÖFFENTLICHEN Modus (nur Abspielseiten, nur über den Tunnel erreichbar).\n")
+        return
     addr = lan_address()
     print("\n🎄 Weihnachtszauber läuft. Adresse für das Handy:\n\n    " + addr + "\n")
     try:
@@ -149,6 +154,25 @@ def audio(sid: int):
     return FileResponse(AUDIO_DIR / r["filename"])
 
 
+@app.get("/t/{token}/a/{sid}")
+def token_audio(token: str, sid: int):
+    """Audiodatei zu einem Sticker: nur der Sound des Stickers (und dessen Begrüßung), nicht frei durchzählbar."""
+    with db() as c:
+        t = c.execute("SELECT t.sound_id, t.unlock_date, s.kind, s.name FROM tags t LEFT JOIN sounds s ON s.id=t.sound_id WHERE t.token=?", (token,)).fetchone()
+        if not t or not t["sound_id"]:
+            raise HTTPException(404)
+        if is_locked(t, database.get_settings(c)):
+            raise HTTPException(403, "Noch gesperrt")
+        ok = {t["sound_id"]}
+        g = greeting_for(c, {"kind": t["kind"], "name": t["name"]})
+        if g:
+            ok.add(g["id"])
+        r = c.execute("SELECT filename FROM sounds WHERE id=?", (sid,)).fetchone() if sid in ok else None
+    if not r or not (AUDIO_DIR / r["filename"]).exists():
+        raise HTTPException(404)
+    return FileResponse(AUDIO_DIR / r["filename"])
+
+
 @app.get("/tags", response_class=HTMLResponse)
 def tags_page(request: Request):
     with db() as c:
@@ -215,15 +239,18 @@ def settings_save(base_url: str = Form(""), output: str = Form("handy"), player_
 # ---------- Abspielseite ----------
 @app.get("/t/{token}", response_class=HTMLResponse)
 def play_page(request: Request, token: str, admin: str = ""):
+    if PUBLIC:
+        admin = ""  # öffentlich nie Verwaltungsansicht
     with db() as c:
         t = c.execute("SELECT t.*, s.label, s.filename, s.kind AS sound_kind, s.name AS sound_name FROM tags t LEFT JOIN sounds s ON s.id=t.sound_id WHERE token=?", (token,)).fetchone()
         s = database.get_settings(c)
         if not t:
             if not admin:
                 log_scan(c, request, token, "unbekannt", s)
-            return render(request, "play.html", tag=None, token=token, out="handy", admin=False, sounds=[])
-        out = output_for(request, s)
-        sounds = sounds_sorted(c) if (admin or not t["sound_id"]) else []
+            return render(request, "play.html", tag=None, token=token, out="handy", admin=False, sounds=[],
+                          status_code=404 if PUBLIC else 200)
+        out = "handy" if PUBLIC else output_for(request, s)  # öffentlich nie auf dem PC-Lautsprecher abspielen
+        sounds = sounds_sorted(c) if (not PUBLIC and admin or not t["sound_id"]) else []
         if t["sound_id"] and not admin and is_locked(t, s):  # Abspiel-Sperre
             d = unlock_date(t, s)
             log_scan(c, request, token, "gesperrt", s)
@@ -253,6 +280,7 @@ def play_page(request: Request, token: str, admin: str = ""):
 
 @app.post("/t/{token}/gespielt")
 def played(token: str, via: str = Form("handy")):
+    via = via if via in ("handy", "server") and not PUBLIC else "handy"
     with db() as c:
         t = c.execute("SELECT sound_id, unlock_date FROM tags WHERE token=?", (token,)).fetchone()
         if not t:
@@ -267,6 +295,8 @@ def played(token: str, via: str = Form("handy")):
 
 @app.post("/t/{token}/server-abspielen")
 def server_play(token: str):
+    if PUBLIC:
+        raise HTTPException(404)
     with db() as c:
         t = c.execute("SELECT t.sound_id, t.unlock_date, s.filename FROM tags t JOIN sounds s ON s.id=t.sound_id WHERE token=?", (token,)).fetchone()
         if not t:
@@ -522,6 +552,7 @@ async def pdf_preview(request: Request):
     return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
+security.install(app)
 _include_features()
 from .features import fehler as _fehler
 _fehler.install(app)
