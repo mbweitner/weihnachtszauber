@@ -1,7 +1,8 @@
 // Weihnachtszauber – Zauberstab (parametrisch, Maße in mm)
 // Teile (per -D part="…" oder im Customizer wählen):
-//   stern_boden   Stern mit Kragen, nimmt PN532 (NFC-Antenne), LED, Vibrationsmotor auf
-//   stern_deckel  dünne Frontplatte (liegt beim Scannen am Sticker) – flach gedruckt
+//   stern_boden   Stern mit Kragen, nimmt das PN532-Modul (NFC-Antenne) auf
+// Keine Schrauben: Deckel stecken per Reibung ein (Tropfen Sekundenkleber), Elektronik wird geklebt/geklemmt.
+//   stern_deckel  dünne Frontplatte (liegt beim Scannen am Sticker) – flach gedruckt, steckt mit Rand ein
 //   griff         Griffschale mit Platz für ESP32-C3, LiPo, Ladeplatine, Schalter
 //   griff_deckel  Deckel für den Griff
 //   alles         Gesamtansicht (nur zur Ansicht, nicht drucken)
@@ -28,12 +29,9 @@ bat_l = 36;   bat_w = 25.5;           // LiPo 502535 (5 x 25 x 35 mm) mit Luft
 tp_l  = 27;   tp_w  = 17.5;           // TP4056-Ladeplatine mit USB-C
 gap   = 6;                            // Abstand zwischen den Bauteilen (Schraubdome)
 
-/* [Schrauben] M2,5 x 8 Blechschrauben */
-screw_pilot = 2.1; screw_hole = 2.8; post_d = 6;
-
-/* [Sonstiges] */
-led_d = 5.2;       // 5-mm-LED (WS2812B „5 mm" Durchsteck) oder Lichtleiter
-tol = 0.25;
+/* [Stecken] */
+lip_h = 2.5;       // Höhe des Steckrands am Deckel
+tol   = 0.2;       // Spiel am Steckrand (bei zu lockerem Sitz kleiner, zu fest größer)
 
 $fn = 48;
 
@@ -52,20 +50,9 @@ module collar2d() translate([-gw/2, neck_y]) square([gw, -neck_y - r_in + 8]);
 module outline2d() union() { star2d(); collar2d(); }
 module interior2d() offset(delta = -wall) outline2d();
 
-// Schraubdome in den Spitzen (nicht oben: dort sitzt die LED)
-post_r = R * 0.72;
-post_angles = [18, 162, 234, 306];
-led_pos = [0, R * 0.81];
 
 // Öffnung im Kragen für den Griffzapfen (20 x 8)
 peg_w = 20; peg_t = 8; peg_l = 12;
-
-module posts(h, d, hole = 0) {
-  for (a = post_angles) translate([post_r * cos(a), post_r * sin(a), 0]) difference() {
-    cylinder(d = d, h = h);
-    if (hole > 0) translate([0, 0, h - 10]) cylinder(d = hole, h = 10.1);
-  }
-}
 
 module stern_boden() {
   difference() {
@@ -74,8 +61,6 @@ module stern_boden() {
         linear_extrude(H - lid_t) outline2d();
         translate([0, 0, back_t]) linear_extrude(H) interior2d();
       }
-      // Schraubdome
-      intersection() { translate([0, 0, 0]) posts(H - lid_t, post_d, screw_pilot); linear_extrude(H) outline2d(); }
       // Auflage und Eckhalter für das PN532-Board
       for (sx = [-1, 1], sy = [-1, 1]) translate([sx * (pn_w/2 + pn_gap), sy * (pn_h/2 + pn_gap), 0]) {
         // Eckklotz außen um das Board (Wand 3 mm), 8 mm hoch
@@ -90,12 +75,12 @@ module stern_boden() {
   }
 }
 
+// Deckel: Platte liegt auf dem Druckbett, der Steckrand zeigt nach oben
 module stern_deckel() {
-  difference() {
-    linear_extrude(lid_t) outline2d();
-    translate([led_pos[0], led_pos[1], -1]) cylinder(d = led_d, h = lid_t + 2);
-    for (a = post_angles) translate([post_r * cos(a), post_r * sin(a), -1]) cylinder(d = screw_hole, h = lid_t + 2);
-    for (a = post_angles) translate([post_r * cos(a), post_r * sin(a), lid_t - 0.9]) cylinder(d1 = screw_hole, d2 = 5.2, h = 1);
+  linear_extrude(lid_t) outline2d();
+  translate([0, 0, lid_t]) linear_extrude(lip_h) difference() {
+    offset(delta = -(wall + tol)) outline2d();
+    offset(delta = -(wall + tol + 2)) outline2d();   // Rand 2 mm breit, innen hohl
   }
 }
 
@@ -107,7 +92,6 @@ y_bat = y_esp + esp_l + gap;
 y_tp  = y_bat + bat_l + gap;
 inner_l = y_tp + tp_l + 1;
 total_l = inner_l + top_wall + 3; // + Endwand
-boss_y = [gl_extra - 3, y_bat - gap/2, y_tp - gap/2];
 
 module rrect(w, l, r = 4) { translate([-w/2 + r, r]) offset(r = r) square([w - 2*r, l - 2*r]); }
 
@@ -126,14 +110,6 @@ module griff() {
         cube([peg_w, peg_l, peg_t]);
         translate([1.6, -1, 1.6]) cube([peg_w - 3.2, peg_l + 2, peg_t - 3.2]);
       }
-      // Schraubdome in den Seitenwänden
-      intersection() {
-        linear_extrude(H - lid_t) translate([0, -total_l]) rrect(gw, total_l, 4);
-        for (sx = [-1, 1], y = boss_y) translate([sx * (gw/2 - wall + 0.5), -(top_wall + y), 0]) difference() {
-          cylinder(d = post_d, h = H - lid_t);
-          translate([0, 0, H - lid_t - 10]) cylinder(d = screw_pilot, h = 10.1);
-        }
-      }
     }
     // Zapfenöffnung in der oberen Wand (Kabel)
     translate([-peg_w/2 + 1.6, -top_wall - 0.1, (H - lid_t - peg_t)/2 + 1.6]) cube([peg_w - 3.2, top_wall + 0.2, peg_t - 3.2]);
@@ -148,10 +124,11 @@ module griff() {
 }
 
 module griff_deckel() {
-  difference() {
-    linear_extrude(lid_t) translate([0, -total_l]) rrect(gw, total_l, 4);
-    for (sx = [-1, 1], y = boss_y) translate([sx * (gw/2 - wall + 0.5), -(top_wall + y), -1]) cylinder(d = screw_hole, h = lid_t + 2);
-    for (sx = [-1, 1], y = boss_y) translate([sx * (gw/2 - wall + 0.5), -(top_wall + y), lid_t - 0.9]) cylinder(d1 = screw_hole, d2 = 5.2, h = 1);
+  linear_extrude(lid_t) translate([0, -total_l]) rrect(gw, total_l, 4);
+  // Steckrand passend zum Innenraum (liegt nach oben, wie der Sterndeckel)
+  translate([0, 0, lid_t]) linear_extrude(lip_h) difference() {
+    translate([-(gw - 2*wall)/2 + tol, -(total_l - 3) + tol]) square([gw - 2*wall - 2*tol, total_l - 3 - top_wall - 2*tol]);
+    translate([-(gw - 2*wall)/2 + tol + 2, -(total_l - 3) + tol + 2]) square([gw - 2*wall - 2*tol - 4, total_l - 3 - top_wall - 2*tol - 4]);
   }
 }
 
@@ -162,7 +139,7 @@ else if (part == "griff") griff();
 else if (part == "griff_deckel") griff_deckel();
 else {
   color("#2e7d4f") stern_boden();
-  color("#f2c14e", 0.6) translate([0, 0, H - lid_t]) stern_deckel();
+  color("#f2c14e", 0.6) translate([0, 0, H]) mirror([0, 0, 1]) stern_deckel();
   color("#8b5a2b") translate([0, neck_y, 0]) griff();
-  color("#f2c14e", 0.6) translate([0, neck_y, H - lid_t]) griff_deckel();
+  color("#f2c14e", 0.6) translate([0, neck_y, H]) mirror([0, 0, 1]) griff_deckel();
 }
