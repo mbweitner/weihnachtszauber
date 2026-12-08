@@ -1,0 +1,14 @@
+# Als Benutzerdienst:  mkdir -p ~/.config/systemd/user && cp zauberstab-bruecke.service ~/.config/systemd/user/
+#                      systemctl --user daemon-reload && systemctl --user enable --now zauberstab-bruecke
+# Pfad unten ggf. anpassen. Läuft als Benutzer (nicht root), Bluetooth muss eingeschaltet sein.
+[Unit]
+Description=Zauberstab-Brücke (BLE zum Weihnachtszauber-Server)
+After=bluetooth.target
+
+[Service]
+ExecStart=%h/weihnachtszauber/zauberstab/bruecke/.venv/bin/python %h/weihnachtszauber/zauberstab/bruecke/zauberstab_bruecke.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
