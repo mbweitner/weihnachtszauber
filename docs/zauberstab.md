@@ -30,7 +30,7 @@ Die Links sind Amazon.de-Suchen, keine festen Produkte. Vor dem Kauf Maße und B
 | ca. 250 g | PLA oder PETG (Stern am schönsten in transparentem/weißem PLA oder Seide) | | [PLA Filament](https://www.amazon.de/s?k=PLA+Filament+1.75mm) |
 | 3+ | **NTAG215-Sticker** (die für die Geschenke) | NICHT MIFARE Classic | [NTAG215 Sticker](https://www.amazon.de/s?k=NTAG215+NFC+Sticker) |
 
-Ein 3D-Drucker mit ca. 200 × 200 mm Druckbett reicht (der Stern ist 122 mm breit, der Griff 150 mm lang).
+Ein 3D-Drucker mit ca. 200 × 200 mm Druckbett reicht (der Stern ist 122 mm breit, der Griff ca. 145 mm lang).
 
 ## 2. Drucken
 
