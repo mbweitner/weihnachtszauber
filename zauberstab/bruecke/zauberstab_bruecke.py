@@ -2,8 +2,8 @@
 """BLE-Brücke: verbindet sich mit dem Zauberstab und gibt gelesene Sticker an den Weihnachtszauber-Server weiter.
 
 Ablauf: Stab liest NTAG-Sticker -> meldet den Inhalt per BLE (Notify) -> diese Brücke ruft
-POST <Server>/api/zauberstab/scan auf -> Server spielt den Zettel -> Brücke meldet das Ergebnis an den Stab
-(Feedback-Zeichen: LED/Vibration). Bei Verbindungsabbruch sucht die Brücke automatisch neu.
+POST <Server>/api/zauberstab/scan auf -> Server spielt den Zettel. Das Ergebnis steht im Log der Brücke
+(journalctl --user -u zauberstab-bruecke). Bei Verbindungsabbruch sucht die Brücke automatisch neu.
 
 Aufruf:  python3 zauberstab_bruecke.py [--server http://127.0.0.1:8000] [--name Zauberstab] [--adresse AA:BB:..]
 Umgebung: WZ_SERVER, WZ_ADMIN_PASSWORD (falls die Verwaltung per Passwort geschützt ist).
@@ -20,10 +20,6 @@ import urllib.request
 
 SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 SCAN_UUID = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"      # Stab -> PC (Notify): Inhalt des Stickers (UTF-8)
-FEEDBACK_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"  # PC -> Stab (Write): 1 Byte Ergebnis
-
-# Ergebnis-Codes, die die Firmware als LED-Farbe/Vibration zeigt
-FEEDBACK = {"ok": 0, "unbekannt": 1, "leer": 2, "gesperrt": 3, "stumm": 4, "fehler": 5, "ungueltig": 1}
 
 log = logging.getLogger("zauberstab")
 
@@ -48,11 +44,11 @@ def server_call(server, payload, password="", timeout=5):
 
 
 def handle_scan(data, server, password="", call=server_call):
-    """Verarbeitet eine Meldung des Stabs; gibt das Feedback-Byte zurück."""
+    """Verarbeitet eine Meldung des Stabs; gibt das Ergebnis des Servers zurück (Status ok/unbekannt/leer/gesperrt/stumm/fehler)."""
     payload = bytes(data).decode("utf-8", errors="replace").strip("\x00 \r\n")
     res = call(server, payload, password)
     log.info("Sticker %r -> %s (%s)", payload, res.get("status"), res.get("text"))
-    return bytes([FEEDBACK.get(res.get("status"), FEEDBACK["fehler"])])
+    return res.get("status", "fehler")
 
 
 async def run(args):
@@ -74,11 +70,7 @@ async def run(args):
                 log.info("Verbunden mit %s", dev.address)
 
                 async def on_scan(_char, data):
-                    fb = await loop.run_in_executor(None, handle_scan, data, args.server, args.passwort)
-                    try:
-                        await cl.write_gatt_char(FEEDBACK_UUID, fb, response=False)
-                    except Exception as e:  # Stab inzwischen weg
-                        log.warning("Rückmeldung fehlgeschlagen: %s", e)
+                    await loop.run_in_executor(None, handle_scan, data, args.server, args.passwort)
 
                 await cl.start_notify(SCAN_UUID, on_scan)
                 await gone.wait()

@@ -6,15 +6,15 @@ br = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(br)
 
 
-def test_handle_scan_feedback():
+def test_handle_scan_result():
     seen = []
 
     def fake(server, payload, pw):
         seen.append((server, payload))
         return {"status": "gesperrt"}
-    assert br.handle_scan(b"https://x/t/Abc\x00", "http://s", call=fake) == bytes([3])
+    assert br.handle_scan(b"https://x/t/Abc\x00", "http://s", call=fake) == "gesperrt"
     assert seen == [("http://s", "https://x/t/Abc")]
-    assert br.handle_scan(b"x", "http://s", call=lambda *a: {}) == bytes([5])
+    assert br.handle_scan(b"x", "http://s", call=lambda *a: {}) == "fehler"
 
 
 def test_server_unreachable():
