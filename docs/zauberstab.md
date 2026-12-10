@@ -16,7 +16,7 @@ Die Links sind Amazon.de-Suchen, keine festen Produkte. Vor dem Kauf Maße und B
 |---|---|---|---|
 | 1 | ESP32-C3 SuperMini | USB-C, ca. 22,5 × 18 mm, Bluetooth 5 LE | [ESP32-C3 SuperMini](https://www.amazon.de/s?k=ESP32-C3+SuperMini) |
 | 1 | PN532 NFC-Modul V3 (Elechouse-Bauform) | ca. 43 × 40 mm, DIP-Schalter für I2C/SPI/HSU, **I2C** einstellen | [PN532 NFC Modul V3](https://www.amazon.de/s?k=PN532+NFC+Modul+V3+Elechouse) |
-| 1 | LiPo-Akku 3,7 V **502535** (ca. 400 mAh), 5 × 25 × 35 mm | mit Schutzschaltung, Kabel werden gelötet | [LiPo 502535](https://www.amazon.de/s?k=LiPo+Akku+3.7V+502535+400mAh) |
+| 1 | LiPo-Akku 3,7 V, **gemessen 25,5 × 27,5 × 8,2 mm** (der, den du schon hast) | mit Schutzschaltung, Kabel werden gelötet | [LiPo 502535](https://www.amazon.de/s?k=LiPo+Akku+3.7V+502535+400mAh) |
 | 1 | TP4056 Lademodul **mit Schutzschaltung** (DW01), USB-C | ca. 26 × 17 mm, Aufdruck „B+ B- OUT+ OUT-" | [TP4056 USB-C mit Schutz](https://www.amazon.de/s?k=TP4056+USB-C+Lademodul+Schutzschaltung) |
 | 1 | Mini-Schiebeschalter | Gehäuse ca. 8,5 × 3,7 mm, 3 Pins (SS12D00 o. ä.) | [Mini Schiebeschalter](https://www.amazon.de/s?k=Mini+Schiebeschalter+SS12D00) |
 | 1 | Dünne Litze (Silikon, 26–28 AWG) | zum Verdrahten | [Silikonlitze 28AWG](https://www.amazon.de/s?k=Silikonkabel+28AWG+Litze+Set) |
@@ -26,11 +26,13 @@ Die Links sind Amazon.de-Suchen, keine festen Produkte. Vor dem Kauf Maße und B
 | ca. 250 g | PLA oder PETG | | [PLA Filament](https://www.amazon.de/s?k=PLA+Filament+1.75mm) |
 | 3+ | **NTAG215-Sticker** (die für die Geschenke) | NICHT MIFARE Classic | [NTAG215 Sticker](https://www.amazon.de/s?k=NTAG215+NFC+Sticker) |
 
-Ohne LED, Vibration und Schrauben. Ein 3D-Drucker mit ca. 200 × 200 mm Druckbett reicht (der Stern ist 122 mm breit, der Griff ca. 145 mm lang).
+Ohne LED, Vibration und Schrauben. Ein 3D-Drucker mit ca. 200 × 200 mm Druckbett reicht (der Stern ist ca. 126 mm breit, der Griff ca. 121 mm lang, das ganze Stück 230 mm; mit dem Neptune 4 Plus kein Problem).
 
 ## 2. Drucken
 
-Dateien: `zauberstab/modell/stl/` (aus `zauberstab/modell/zauberstab.scad`, Maße dort als Parameter änderbar; neu exportieren mit `zauberstab/modell/export.sh`, braucht `openscad`).
+Dateien: `zauberstab/modell/stl/` (aus `zauberstab/modell/zauberstab.scad`; alle Maße sind Parameter, neu exportieren mit `zauberstab/modell/export.sh`, braucht `openscad`). Die Einbauskizze (`zauberstab/modell/einbauskizze.png`) zeigt, wo welches Teil sitzt.
+
+Die Maße der Bauteile sind die von dir gemessenen (Stand 10.12.): PN532 42,8 × 40,6 × 4, ESP32-C3 24,6 × 18,2 × 4,1 inkl. USB-C, Akku 25,5 × 27,5 × 8,2, TP4056 28,2 × 17,2 × 4,3 inkl. USB-C, Schalter 8,6 × 3,9 × 3,7 (Hebel bis 7,5). Um jedes Bauteil sind 0,8 mm Luft (Parameter `c_board`), in Längsrichtung 0,6 mm (`c_len`).
 
 | Datei | Lage | Hinweise |
 |---|---|---|
@@ -39,11 +41,11 @@ Dateien: `zauberstab/modell/stl/` (aus `zauberstab/modell/zauberstab.scad`, Maß
 | `griff.stl` | Öffnung nach oben | Zapfen oben ist hohl |
 | `griff_deckel.stl` | flach, Rand nach oben | |
 
-Keine Schrauben: Die Deckel haben einen Steckrand und sitzen per Reibung (0,2 mm Spiel, Parameter `tol`; sitzt er zu lose, `tol` verkleinern, zu fest: vergrößern). Am Ende je einen Tropfen Sekundenkleber auf den Rand. Die Maße habe ich per Rechnung geprüft (Platinen passen in den Stern, Zapfen passt in den Kragen), aber nicht gedruckt. `zauberstab/modell/vorschau.png` zeigt die Gesamtansicht.
+Keine Schrauben: Die Deckel haben einen Steckrand mit 0,25 mm Spiel (Parameter `tol`; sitzt er zu lose, `tol` verkleinern, zu fest: vergrößern). Am Ende je einen Tropfen Sekundenkleber auf den Rand. Das PN532 liegt jetzt auf vier 7 mm hohen Auflagen dicht unter dem Deckel (1 mm Luft), das verbessert die Reichweite. Geprüft habe ich die Passung rechnerisch (Bauteile gegen Teile, keine Überschneidung, auch Deckel und Zapfen), aber nicht gedruckt.
 
 ## 3. Verdrahtung und Zusammenbau
 
-Im Stern liegt nur das PN532-Modul (Antenne zeigt zum Deckel, vier Eckhalter halten es, ggf. ein Tropfen Heißkleber). Im Griff liegen von oben nach unten ESP32-C3, Akku, Ladeplatine; unten in der Endwand sitzen Schlitz für USB-C und Schiebeschalter. Alles wird mit Heißkleber oder doppelseitigem Klebeband festgeklebt. Die Kabel laufen durch den hohlen Zapfen zwischen Stern und Griff. Der Zapfen wird mit Sekundenkleber in den Kragen des Sterns geklebt.
+Im Stern liegt nur das PN532-Modul (Antenne zeigt zum Deckel, vier Eckhalter halten es, ggf. ein Tropfen Heißkleber). Im Griff liegen von oben nach unten: Leerstrecke für Kabel, ESP32-C3 (quer, USB-C zu einem Fenster in der rechten Seitenwand), Akku, Ladeplatine (USB-C zeigt durch die Endwand). Der Schiebeschalter sitzt rechts neben der Ladeplatine, sein Hebel schaut durch die Endwand. Siehe Einbauskizze. Alles wird mit Heißkleber oder doppelseitigem Klebeband festgeklebt. Die Kabel laufen durch den hohlen Zapfen zwischen Stern und Griff. Der Zapfen wird mit Sekundenkleber in den Kragen des Sterns geklebt.
 
 **Strom:** Akku → TP4056 (`B+`/`B-`). `OUT+` → Schiebeschalter → `5V`-Pin des ESP32-C3. `OUT-` → `GND`. Geladen wird über USB-C am TP4056 auch bei eingeschaltetem Stab.
 
@@ -58,7 +60,7 @@ Im Stern liegt nur das PN532-Modul (Antenne zeigt zum Deckel, vier Eckhalter hal
 | IRQ | GPIO10 |
 | RSTO | nicht anschließen |
 
-Das war alles an Verdrahtung. Der USB-C-Anschluss des ESP32-C3 zeigt zu einem Fenster in der Seitenwand des Griffs (zum Nachflashen). Den ersten Flash am besten vor dem Einbau machen.
+Das war alles an Verdrahtung. Der USB-C-Anschluss des ESP32-C3 zeigt zum Fenster in der Seitenwand (zum Nachflashen). Den ersten Flash am besten vor dem Einbau machen.
 
 Reihenfolge: 1. alles auf dem Tisch testen (Abschnitt 6), 2. Kabel auf Länge löten, 3. PN532 in den Stern, 4. ESP32, Akku, Ladeplatine, Schalter in den Griff kleben, 5. Kabel durch den Zapfen, Griff in den Kragen kleben, 6. beide Deckel aufstecken.
 
