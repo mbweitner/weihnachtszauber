@@ -32,6 +32,8 @@ Ohne LED, Vibration und Schrauben. Ein 3D-Drucker mit ca. 200 × 200 mm Druckbet
 
 Dateien: `zauberstab/modell/stl/` (aus `zauberstab/modell/zauberstab.scad`; alle Maße sind Parameter, neu exportieren mit `zauberstab/modell/export.sh`, braucht `openscad`). Die Einbauskizze (`zauberstab/modell/einbauskizze.png`) zeigt, wo welches Teil sitzt.
 
+Der Schaltplan liegt als `zauberstab/schaltplan.png`.
+
 Die Maße der Bauteile sind die von dir gemessenen (Stand 10.12.): PN532 42,8 × 40,6 × 4, ESP32-C3 24,6 × 18,2 × 4,1 inkl. USB-C, Akku 25,5 × 27,5 × 8,2, TP4056 28,2 × 17,2 × 4,3 inkl. USB-C, Schalter 8,6 × 3,9 × 3,7 (Hebel bis 7,5). Um jedes Bauteil sind 0,8 mm Luft (Parameter `c_board`), in Längsrichtung 0,6 mm (`c_len`).
 
 | Datei | Lage | Hinweise |
@@ -46,6 +48,8 @@ Keine Schrauben: Die Deckel haben einen Steckrand mit 0,25 mm Spiel (Parameter `
 ## 3. Verdrahtung und Zusammenbau
 
 Im Stern liegt nur das PN532-Modul (Antenne zeigt zum Deckel, vier Eckhalter halten es, ggf. ein Tropfen Heißkleber). Im Griff liegen von oben nach unten: Leerstrecke für Kabel, ESP32-C3 (quer, USB-C zu einem Fenster in der rechten Seitenwand), Akku, Ladeplatine (USB-C zeigt durch die Endwand). Der Schiebeschalter sitzt rechts neben der Ladeplatine, sein Hebel schaut durch die Endwand. Siehe Einbauskizze. Alles wird mit Heißkleber oder doppelseitigem Klebeband festgeklebt. Die Kabel laufen durch den hohlen Zapfen zwischen Stern und Griff. Der Zapfen wird mit Sekundenkleber in den Kragen des Sterns geklebt.
+
+Schaltplan als Bild: `zauberstab/schaltplan.png`.
 
 **Strom:** Akku → TP4056 (`B+`/`B-`). `OUT+` → Schiebeschalter → `5V`-Pin des ESP32-C3. `OUT-` → `GND`. Geladen wird über USB-C am TP4056 auch bei eingeschaltetem Stab.
 
