@@ -18,9 +18,10 @@ hole_d = 3.0;                  // Lochdurchmesser
 // Lochmitten relativ zur Platinenmitte, Ansicht von der Bauteilseite (wie im Foto), Platine so gedreht, dass die Pads (SCL/SDA/VCC/GND) zum Griff zeigen
 hole1 = [-12.2, -14.2];
 hole2 = [ 13.4,  14.2];
-peg_d = 2.5;                   // Zapfen (Loch minus 0,5)
-barb_d = 3.5;                  // Rastnase (Loch plus 0,5)
-slot_w = 0.8;                  // Schlitz im Zapfen (macht ihn federnd)
+peg_d = 2.75;                  // Zapfen (Loch minus 0,25: kaum Spiel)
+barb_d = 3.7;                  // Rastnase (Loch plus 0,7: klickt hörbar ein)
+slot_w = 0.6;                  // Schlitz im Zapfen (macht ihn federnd)
+barb_h = 1.2;
 
 /* [Spiel] */
 c_board = 0.5;                 // Luft um Platinen/Akku (V1: 0,8 war etwas locker)
@@ -69,8 +70,8 @@ module rastzapfen(p) {
   translate([p[0], p[1], 0]) difference() {
     union() {
       cylinder(d = 6, h = z_pcb);                                    // Auflage unter der Platine
-      cylinder(d = peg_d, h = z_pcb + pn_pcb + 0.1);                // Zapfen durch das Loch
-      translate([0, 0, z_pcb + pn_pcb + 0.1]) cylinder(d1 = barb_d, d2 = peg_d - 0.5, h = 0.9);   // Rastnase
+      cylinder(d = peg_d, h = z_pcb + pn_pcb + 0.05);               // Zapfen durch das Loch
+      translate([0, 0, z_pcb + pn_pcb + 0.05]) cylinder(d1 = barb_d, d2 = 2.2, h = barb_h);   // Rastnase, Unterkante liegt direkt auf der Platine
     }
     translate([-slot_w/2, -5, z_pcb - 3]) cube([slot_w, 10, 10]);   // Schlitz bis unter die Platine
   }
@@ -96,6 +97,9 @@ module stern_boden() {
 
 module stern_deckel() {
   rounded_bottom(lid_t) outline2d();
+  // Niederhalter: zwei Rippen drücken die Platine an den beiden freien Ecken auf die Auflagen (kein Wackeln)
+  for (c = [[-1, 1], [1, -1]]) translate([c[0] * (pn[0]/2 - 2.5) - 1.7, c[1] * (pn[1]/2 - 2.5) - 1.7, lid_t - 0.01])
+    cube([3.4, 3.4, (H - lid_t) - (z_pcb + pn_pcb) + 0.01]);
   translate([0, 0, lid_t]) linear_extrude(lip_h) difference() {
     offset(delta = -(wall + tol)) outline2d();
     offset(delta = -(wall + tol + 2)) outline2d();
