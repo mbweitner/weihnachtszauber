@@ -9,6 +9,10 @@ Zweite Bauvariante nach dem Probedruck von V1. Elektronik, Verdrahtung und Firmw
 - **Engere Passungen:** 0,5 mm Luft um die Bauteile statt 0,8 mm, dazu Klemmrippen für Akku, ESP32-C3 und TP4056. Sie sollen ohne Heißkleber halten, bei Bedarf trotzdem etwas Heißkleber dazu.
 - **Kindgerecht:** Spitzen des Sterns mit 3,5 mm Radius abgerundet, Täler mit 3 mm, Boden und Frontkante des Deckels gerundet, Griffende kräftig gerundet (8 mm). Keine Handschlaufe (Strangulationsgefahr), keine losen Kleinteile, keine Schrauben.
 
+## Rastzapfen verbessert (nach dem ersten Probedruck)
+
+Lochlage passte, aber es gab kein Einrasten und etwas Spiel. Jetzt: Zapfen 2,75 mm im 3,0-mm-Loch (kaum Spiel), Rastnase 3,7 mm mit der Unterkante direkt auf der Platine, Schlitz 0,6 mm. Zusätzlich drücken zwei Rippen am Deckel die Platine an den beiden freien Ecken auf die Auflagen, dadurch wackelt nichts mehr. Bitte `pruefkoerper.stl` neu drucken (PETG).
+
 ## Wichtig bei Kleinkindern
 
 Der Stab enthält einen LiPo-Akku. Deshalb **beide Deckel und den Griffzapfen mit Sekundenkleber dauerhaft verkleben**, so dass sich nichts öffnen lässt. Geladen wird über die USB-C-Buchse am Griffende. Vor der Übergabe an das Kind einmal mit der Hand an allen Kanten entlangfahren, ob nichts spitz oder rau ist, und kräftig ziehen und drehen: nichts darf sich lösen. Der Stab ist kein Spielzeug nach EN 71, das Kind sollte ihn nur unter Aufsicht benutzen.
