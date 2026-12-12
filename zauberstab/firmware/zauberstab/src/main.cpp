@@ -111,7 +111,7 @@ void setup() {
       for (int i = 0; i < 3; i++) flash(1, 300);
     }
   }
-  nfc.SAMConfig();
+  Serial.printf("SAMConfig: %s\n", nfc.SAMConfig() ? "ok" : "FEHLER");
   nfc.setPassiveActivationRetries(0x01);  // der PN532 sucht je Versuch ca. 150 ms; 1 Versuch passt zum Timeout unten
 
   BLEDevice::init("Zauberstab");
@@ -133,16 +133,20 @@ void setup() {
 String lastPayload;
 uint32_t lastSent = 0, lastBlink = 0;
 
-uint32_t lastBeat = 0, polls = 0, hits = 0;
+uint32_t lastBeat = 0, polls = 0, hits = 0, pollMs = 0, maxPollMs = 0;
 void loop() {
-  if (millis() - lastBeat > 5000) { lastBeat = millis(); Serial.printf("läuft (Firmware v3, Suchläufe: %lu, Tags: %lu), BLE %s\n", (unsigned long)polls, (unsigned long)hits, connected ? "verbunden" : "wartet"); }
+  if (millis() - lastBeat > 5000) { lastBeat = millis(); Serial.printf("läuft (Firmware v4, %lu s, Suchläufe: %lu, Tags: %lu, letzter Lauf %lu ms, längster %lu ms), BLE %s\n", (unsigned long)(millis() / 1000), (unsigned long)polls, (unsigned long)hits, (unsigned long)pollMs, (unsigned long)maxPollMs, connected ? "verbunden" : "wartet"); }
   // kurzes Blinken alle 3 s zeigt „nicht mit dem Laptop verbunden"
   if (!connected && millis() - lastBlink > 3000) { lastBlink = millis(); flash(1, 30); }
 
   uint8_t uid[7];
   uint8_t uidLen = 0;
   polls++;
-  if (!nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLen, 400)) {
+  uint32_t t0 = millis();
+  bool found = nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLen, 400);
+  pollMs = millis() - t0;
+  if (pollMs > maxPollMs) maxPollMs = pollMs;
+  if (!found) {
     if (millis() - lastSent > 1500) lastPayload = "";  // Sticker entfernt -> neuer Scan erlaubt
     return;
   }
