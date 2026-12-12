@@ -133,29 +133,32 @@ void setup() {
 String lastPayload;
 uint32_t lastSent = 0, lastBlink = 0;
 
-uint32_t lastBeat = 0;
+uint32_t lastBeat = 0, polls = 0, hits = 0;
 void loop() {
-  if (millis() - lastBeat > 5000) { lastBeat = millis(); Serial.printf("läuft, BLE %s\n", connected ? "verbunden" : "wartet"); }
+  if (millis() - lastBeat > 5000) { lastBeat = millis(); Serial.printf("läuft (Firmware v3, Suchläufe: %lu, Tags: %lu), BLE %s\n", (unsigned long)polls, (unsigned long)hits, connected ? "verbunden" : "wartet"); }
   // kurzes Blinken alle 3 s zeigt „nicht mit dem Laptop verbunden"
   if (!connected && millis() - lastBlink > 3000) { lastBlink = millis(); flash(1, 30); }
 
   uint8_t uid[7];
   uint8_t uidLen = 0;
+  polls++;
   if (!nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLen, 400)) {
     if (millis() - lastSent > 1500) lastPayload = "";  // Sticker entfernt -> neuer Scan erlaubt
     return;
   }
+  hits++;
   Serial.printf("Tag erkannt, UID (%d Byte):", uidLen);
   for (uint8_t k = 0; k < uidLen; k++) Serial.printf(" %02X", uid[k]);
   Serial.println();
-  if (uidLen != 7) {  // NTAG/Ultralight haben eine 7-Byte-UID; 4 Byte = MIFARE Classic (nicht unterstützt)
-    Serial.println("Kein NTAG (MIFARE Classic?)");
-    flash(5, 60);
-    return;
-  }
+  // Beliebige Tags: Zuerst eine NDEF-URL versuchen (nur bei NTAG/Ultralight mit 7-Byte-UID); sonst die UID melden
   String uri;
-  if (!readNdefUri(uri)) { Serial.println("Keine NDEF-URL gelesen (Sticker leer, nicht NTAG oder zu kurz aufgelegt)"); flash(3, 60); return; }
-  String payload = toPayload(uri);
+  bool haveUri = (uidLen == 7) && readNdefUri(uri);
+  if (!haveUri) {
+    uri = "UID:";
+    for (uint8_t k = 0; k < uidLen; k++) { char h[3]; snprintf(h, sizeof h, "%02X", uid[k]); uri += h; }
+    Serial.println(uidLen == 7 ? "Keine NDEF-URL lesbar (Sticker leer?) -> melde UID" : "Kein NTAG -> melde UID");
+  }
+  String payload = haveUri ? toPayload(uri) : uri;
   Serial.println("Sticker: " + uri);
   if (payload == lastPayload && millis() - lastSent < 4000) { lastSent = millis(); return; }  // Sticker liegt noch auf
   lastPayload = payload;
