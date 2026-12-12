@@ -133,18 +133,20 @@ void setup() {
 String lastPayload;
 uint32_t lastSent = 0, lastBlink = 0;
 
-uint32_t lastBeat = 0;
+uint32_t lastBeat = 0, polls = 0, hits = 0;
 void loop() {
-  if (millis() - lastBeat > 5000) { lastBeat = millis(); Serial.printf("läuft, BLE %s\n", connected ? "verbunden" : "wartet"); }
+  if (millis() - lastBeat > 5000) { lastBeat = millis(); Serial.printf("läuft (Firmware v3, Suchläufe: %lu, Tags: %lu), BLE %s\n", (unsigned long)polls, (unsigned long)hits, connected ? "verbunden" : "wartet"); }
   // kurzes Blinken alle 3 s zeigt „nicht mit dem Laptop verbunden"
   if (!connected && millis() - lastBlink > 3000) { lastBlink = millis(); flash(1, 30); }
 
   uint8_t uid[7];
   uint8_t uidLen = 0;
+  polls++;
   if (!nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLen, 400)) {
     if (millis() - lastSent > 1500) lastPayload = "";  // Sticker entfernt -> neuer Scan erlaubt
     return;
   }
+  hits++;
   Serial.printf("Tag erkannt, UID (%d Byte):", uidLen);
   for (uint8_t k = 0; k < uidLen; k++) Serial.printf(" %02X", uid[k]);
   Serial.println();
