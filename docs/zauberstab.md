@@ -100,8 +100,22 @@ Der Stab spielt **immer auf dem Server** ab (PC-Lautsprecher bzw. dort angeschlo
 3. Reichweite prüfen (sollte 2–3 cm durch den 2-mm-Deckel schaffen). Zu schwach? Deckel dünner oder Sticker flacher auflegen; Metall hinter dem Sticker (Geschenkpapier-Folie, Dosen) schirmt ab.
 4. Erst danach in den Stern/Griff einbauen.
 
+## Status-Seite und Akkustand
+
+Im Server gibt es die Seite **🪄 Zauberstab** (`/zauberstab`, auch unter den Werkzeugen der Startseite). Sie zeigt, ob die Brücke läuft, ob der Stab verbunden ist, den Akkustand und die zuletzt gelesenen Sticker (Zeit, Inhalt, Ergebnis). Die Brücke meldet sich dafür alle 20 Sekunden beim Server. Im öffentlichen Modus gibt es die Seite nicht.
+
+**Akkustand (optional, 2 Widerstände + 1 Kondensator):** Der ESP32-C3 kann die Akkuspannung nur über einen Spannungsteiler messen (der Akku hat bis 4,2 V, der Pin verträgt höchstens 3,3 V).
+
+| Bauteil | Anschluss |
+|---|---|
+| Widerstand 100 kΩ | von **B+** am TP4056 (also direkt am Akku, vor dem Schalter) zu **GPIO4** |
+| Widerstand 100 kΩ | von **GPIO4** zu **GND** |
+| Kondensator 100 nF (optional, glättet die Messung) | von **GPIO4** zu **GND** |
+
+Der Teiler zieht rund 20 µA, das ist bei einem 1000-mAh-Akku vernachlässigbar. Danach in `src/main.cpp` `#define AKKU_MESSEN 0` auf `1` setzen und neu flashen. Ohne Teiler zeigt die Seite „unbekannt“. Der Ladestand in Prozent ist aus der Spannung geschätzt (Kennlinie einer LiPo-Zelle) und während des Ladens am USB-C-Anschluss zu hoch.
+
 ## 7. Technische Details
 
-- BLE-Dienst `6e400001-b5a3-f393-e0a9-e50e24dcca9e`, Gerätename „Zauberstab". Die Eigenschaft `…0002` (Notify) meldet den Token (16 Zeichen, passt in ein BLE-Paket). Rückkanal gibt es nicht; das Ergebnis steht im Log der Brücke.
+- BLE-Dienst `6e400001-b5a3-f393-e0a9-e50e24dcca9e`, Gerätename „Zauberstab". Die Eigenschaft `…0003` (Read/Notify) liefert die Akkuspannung in mV (2 Byte little endian, `0xFFFF` = nicht gemessen). Die Eigenschaft `…0002` (Notify) meldet den Token (16 Zeichen, passt in ein BLE-Paket). Rückkanal gibt es nicht; das Ergebnis steht im Log der Brücke.
 - Server: `POST /api/zauberstab/scan` mit `{"payload": "<URL oder Token>"}`, Antwort `{"ok":…, "status":…, "text":…}`.
 - Der Stab hat keine Kopplung/PIN: jeder in BLE-Reichweite könnte sich verbinden. Das Risiko beschränkt sich darauf, Zettel auf deinem PC abzuspielen, dafür müsste man einen gültigen Token kennen.

@@ -23,10 +23,35 @@
 
 #define SERVICE_UUID "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 #define SCAN_UUID "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+#define BATTERIE_UUID "6e400003-b5a3-f393-e0a9-e50e24dcca9e"  // Akkuspannung in mV (2 Byte, little endian), 0xFFFF = nicht gemessen
+
+// Akkustand: Spannungsteiler 2 x 100 kΩ von B+ (TP4056) nach GND, Mitte an GPIO4, dazu 100 nF von GPIO4 nach GND.
+// Erst auf 1 setzen, wenn der Teiler eingelötet ist; sonst meldet der Stab „unbekannt".
+#define AKKU_MESSEN 0
+#define PIN_AKKU 4
+#define AKKU_TEILER 2.0f
 
 Adafruit_PN532 nfc(PIN_PN532_IRQ, PIN_PN532_RST, &Wire);
 BLECharacteristic *scanChar;
+BLECharacteristic *akkuChar;
 volatile bool connected = false;
+
+uint16_t akkuMv() {
+#if AKKU_MESSEN
+  uint32_t sum = 0;
+  for (int i = 0; i < 16; i++) { sum += analogReadMilliVolts(PIN_AKKU); delay(2); }
+  return (uint16_t)(sum / 16 * AKKU_TEILER);
+#else
+  return 0xFFFF;
+#endif
+}
+
+void meldeAkku() {
+  uint16_t mv = akkuMv();
+  uint8_t v[2] = {(uint8_t)(mv & 0xFF), (uint8_t)(mv >> 8)};
+  akkuChar->setValue(v, 2);
+  if (connected) akkuChar->notify();
+}
 
 void flash(int n = 1, int ms = 80) {
   if (PIN_STATUS_LED < 0) return;
@@ -185,6 +210,9 @@ void setup() {
   BLEService *svc = srv->createService(SERVICE_UUID);
   scanChar = svc->createCharacteristic(SCAN_UUID, BLECharacteristic::PROPERTY_NOTIFY | BLECharacteristic::PROPERTY_READ);
   scanChar->addDescriptor(new BLE2902());
+  akkuChar = svc->createCharacteristic(BATTERIE_UUID, BLECharacteristic::PROPERTY_NOTIFY | BLECharacteristic::PROPERTY_READ);
+  akkuChar->addDescriptor(new BLE2902());
+  meldeAkku();
   svc->start();
   BLEAdvertising *adv = BLEDevice::getAdvertising();
   adv->addServiceUUID(SERVICE_UUID);
@@ -198,7 +226,9 @@ String lastKey;
 uint32_t lastSeen = 0, lastBlink = 0;
 
 uint32_t lastBeat = 0, polls = 0, hits = 0, pollMs = 0, maxPollMs = 0;
+uint32_t lastAkku = 0;
 void loop() {
+  if (millis() - lastAkku > 30000) { lastAkku = millis(); meldeAkku(); }
   if (millis() - lastBeat > 5000) { lastBeat = millis(); Serial.printf("läuft (Firmware v7, %lu s, Suchläufe: %lu, Tags: %lu, letzter Lauf %lu ms, längster %lu ms, Fehler ACK/Antwort/Lesen: %lu/%lu/%lu, IRQ %d), BLE %s\n", (unsigned long)(millis() / 1000), (unsigned long)polls, (unsigned long)hits, (unsigned long)pollMs, (unsigned long)maxPollMs, (unsigned long)errAck, (unsigned long)errResp, (unsigned long)errRead, digitalRead(PIN_PN532_IRQ), connected ? "verbunden" : "wartet"); }
   // kurzes Blinken alle 3 s zeigt „nicht mit dem Laptop verbunden"
   if (!connected && millis() - lastBlink > 3000) { lastBlink = millis(); flash(1, 30); }
