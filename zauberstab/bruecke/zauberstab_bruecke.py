@@ -80,13 +80,28 @@ async def run(args):
         await asyncio.sleep(2)
 
 
+def find_server():
+    """Ohne Angabe: den lokalen Server suchen (HTTPS mit selbst erstelltem Zertifikat auf 8443, sonst HTTP auf 8000)."""
+    for url in ("https://localhost:8443", "http://127.0.0.1:8000"):
+        try:
+            urllib.request.urlopen(url + "/", timeout=2, context=ssl._create_unverified_context() if url.startswith("https") else None)
+        except urllib.error.HTTPError:
+            return url  # der Server antwortet (auch mit Fehlerseite)
+        except Exception:
+            continue
+        return url
+    return "http://127.0.0.1:8000"
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--server", default=os.environ.get("WZ_SERVER", "http://127.0.0.1:8000"))
+    p.add_argument("--server", default=os.environ.get("WZ_SERVER", ""), help="Adresse des Servers (ohne Angabe wird der lokale Server gesucht)")
     p.add_argument("--name", default="Zauberstab")
     p.add_argument("--adresse", default=os.environ.get("WZ_STAB_ADRESSE", ""), help="BLE-Adresse des Stabs (optional)")
     p.add_argument("--passwort", default=os.environ.get("WZ_ADMIN_PASSWORD", ""))
     args = p.parse_args()
+    args.server = args.server or find_server()
+    print(f"Server: {args.server}", flush=True)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     try:
         asyncio.run(run(args))
