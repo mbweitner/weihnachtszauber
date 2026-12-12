@@ -94,11 +94,18 @@ void setup() {
   if (PIN_STATUS_LED >= 0) { pinMode(PIN_STATUS_LED, OUTPUT); digitalWrite(PIN_STATUS_LED, HIGH); }
 
   Wire.begin(PIN_SDA, PIN_SCL);
+  Wire.setClock(100000);
+  pinMode(PIN_PN532_IRQ, INPUT_PULLUP);
   nfc.begin();
   uint32_t ver = nfc.getFirmwareVersion();
   if (!ver) {
     while (true) {
       Serial.println("PN532 nicht gefunden – Kabel (SDA=GPIO6, SCL=GPIO7, IRQ=GPIO10, 3V3, GND) und DIP-Schalter (I2C) prüfen");
+      // I2C-Scan: der PN532 muss als 0x24 erscheinen. Keine Geräte = SDA/SCL/Strom/DIP-Schalter, 0x24 da = IRQ-Leitung prüfen
+      int n = 0;
+      for (uint8_t a = 1; a < 127; a++) { Wire.beginTransmission(a); if (Wire.endTransmission() == 0) { Serial.printf("  I2C-Gerät gefunden: 0x%02X\n", a); n++; } }
+      if (!n) Serial.println("  I2C-Scan: kein Gerät gefunden");
+      Serial.printf("  IRQ-Pegel (GPIO%d): %d (im Ruhezustand sollte 1 sein)\n", PIN_PN532_IRQ, digitalRead(PIN_PN532_IRQ));
       for (int i = 0; i < 3; i++) flash(1, 300);
     }
   }
