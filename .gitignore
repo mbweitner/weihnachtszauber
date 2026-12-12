@@ -3,3 +3,4 @@ certs/
 __pycache__/
 .venv/
 *.pyc
+server.log
