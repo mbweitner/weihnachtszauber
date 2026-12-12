@@ -87,14 +87,20 @@ String toPayload(const String &uri) {
 
 void setup() {
   Serial.begin(115200);
+  // USB-CDC des ESP32-C3: Der Monitor verbindet sich erst nach dem Start, deshalb kurz warten und Meldungen wiederholen
+  for (uint32_t t = millis(); !Serial && millis() - t < 4000;) delay(10);
+  delay(300);
+  Serial.println("Zauberstab startet");
   if (PIN_STATUS_LED >= 0) { pinMode(PIN_STATUS_LED, OUTPUT); digitalWrite(PIN_STATUS_LED, HIGH); }
 
   Wire.begin(PIN_SDA, PIN_SCL);
   nfc.begin();
   uint32_t ver = nfc.getFirmwareVersion();
   if (!ver) {
-    Serial.println("PN532 nicht gefunden – Kabel und DIP-Schalter (I2C) prüfen");
-    while (true) flash(1, 300);
+    while (true) {
+      Serial.println("PN532 nicht gefunden – Kabel (SDA=GPIO6, SCL=GPIO7, IRQ=GPIO10, 3V3, GND) und DIP-Schalter (I2C) prüfen");
+      for (int i = 0; i < 3; i++) flash(1, 300);
+    }
   }
   nfc.SAMConfig();
   nfc.setPassiveActivationRetries(0x10);  // kurze Suche, damit die Schleife schnell bleibt
@@ -112,13 +118,15 @@ void setup() {
   adv->setScanResponse(true);
   BLEDevice::startAdvertising();
   flash(2);
-  Serial.println("Zauberstab bereit");
+  Serial.printf("Zauberstab bereit (PN532 Firmware %d.%d)\n", (int)((ver >> 16) & 0xFF), (int)((ver >> 8) & 0xFF));
 }
 
 String lastPayload;
 uint32_t lastSent = 0, lastBlink = 0;
 
+uint32_t lastBeat = 0;
 void loop() {
+  if (millis() - lastBeat > 5000) { lastBeat = millis(); Serial.printf("läuft, BLE %s\n", connected ? "verbunden" : "wartet"); }
   // kurzes Blinken alle 3 s zeigt „nicht mit dem Laptop verbunden"
   if (!connected && millis() - lastBlink > 3000) { lastBlink = millis(); flash(1, 30); }
 
