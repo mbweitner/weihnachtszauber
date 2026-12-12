@@ -93,10 +93,11 @@ void setup() {
   Serial.println("Zauberstab startet");
   if (PIN_STATUS_LED >= 0) { pinMode(PIN_STATUS_LED, OUTPUT); digitalWrite(PIN_STATUS_LED, HIGH); }
 
+  pinMode(PIN_PN532_IRQ, INPUT_PULLUP);
+  nfc.begin();                       // ruft intern Wire.begin() mit den Standardpins (GPIO8/9) auf ...
+  Wire.end();                        // ... deshalb den Bus neu auf unsere Pins legen
   Wire.begin(PIN_SDA, PIN_SCL);
   Wire.setClock(100000);
-  pinMode(PIN_PN532_IRQ, INPUT_PULLUP);
-  nfc.begin();
   uint32_t ver = nfc.getFirmwareVersion();
   if (!ver) {
     while (true) {
