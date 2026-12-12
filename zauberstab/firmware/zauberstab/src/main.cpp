@@ -38,6 +38,71 @@ class ServerCb : public BLEServerCallbacks {
   void onDisconnect(BLEServer *) override { connected = false; BLEDevice::startAdvertising(); }
 };
 
+// ---- PN532 direkt über I2C (ohne Adafruit-Abfrage des Bereit-Bytes) ----
+// Die Adafruit-Bibliothek fragt den PN532 per I2C ständig, ob er fertig ist. Der PN532 hält dabei die Taktleitung fest,
+// der ESP32-C3 gibt auf (Fehler 263) und jeder Suchlauf läuft 4 s ins Leere. Deshalb warten wir hier auf die IRQ-Leitung
+// (geht auf LOW, wenn der PN532 eine Antwort hat) und lesen erst dann.
+#define PN532_ADDR 0x24
+uint32_t errAck = 0, errResp = 0, errRead = 0;
+
+bool pnWait(uint16_t ms) {
+  uint32_t t = millis();
+  while (digitalRead(PIN_PN532_IRQ) != LOW) {
+    if (millis() - t > ms) return false;
+    delay(1);
+  }
+  return true;
+}
+
+bool pnRead(uint8_t *buf, uint8_t n) {
+  if (Wire.requestFrom((uint8_t)PN532_ADDR, (uint8_t)(n + 1)) != n + 1) return false;
+  Wire.read();  // Statusbyte
+  for (uint8_t i = 0; i < n; i++) buf[i] = Wire.read();
+  return true;
+}
+
+// cmd = Befehlsbyte + Parameter (ohne D4). Antwort (Rahmen ab Präambel) landet in resp.
+bool pnCmd(const uint8_t *cmd, uint8_t cmdLen, uint8_t *resp, uint8_t respLen, uint16_t waitMs) {
+  uint8_t len = cmdLen + 1;  // + TFI
+  uint8_t sum = 0xD4;
+  Wire.beginTransmission(PN532_ADDR);
+  Wire.write((uint8_t)0x00); Wire.write((uint8_t)0x00); Wire.write((uint8_t)0xFF);
+  Wire.write(len); Wire.write((uint8_t)(~len + 1));
+  Wire.write((uint8_t)0xD4);
+  for (uint8_t i = 0; i < cmdLen; i++) { Wire.write(cmd[i]); sum += cmd[i]; }
+  Wire.write((uint8_t)(~sum + 1)); Wire.write((uint8_t)0x00);
+  if (Wire.endTransmission() != 0) { errAck++; return false; }
+  uint8_t ack[6];
+  static const uint8_t okAck[6] = {0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00};
+  if (!pnWait(50) || !pnRead(ack, 6) || memcmp(ack, okAck, 6) != 0) { errAck++; return false; }
+  if (!pnWait(waitMs)) { errResp++; return false; }
+  if (!pnRead(resp, respLen)) { errRead++; return false; }
+  return true;
+}
+
+// 16 Byte (4 Seiten) ab "page" eines NTAG lesen
+bool readPages(uint8_t page, uint8_t out[16]) {
+  const uint8_t cmd[] = {0x40, 0x01, 0x30, page};  // InDataExchange, Tag 1, READ
+  uint8_t r[26];
+  if (!pnCmd(cmd, sizeof cmd, r, sizeof r, 100)) return false;
+  if (r[5] != 0xD5 || r[6] != 0x41 || r[7] != 0x00) return false;
+  memcpy(out, r + 8, 16);
+  return true;
+}
+
+// Sucht einen Tag; true + UID, wenn einer da ist.
+bool findTag(uint8_t *uid, uint8_t *uidLen) {
+  const uint8_t cmd[] = {0x4A, 0x01, 0x00};  // InListPassiveTarget, 1 Tag, 106 kbps Typ A
+  uint8_t r[26];
+  if (!pnCmd(cmd, sizeof cmd, r, sizeof r, 300)) return false;
+  if (r[5] != 0xD5 || r[6] != 0x4B || r[7] != 1) return false;
+  uint8_t n = r[12];
+  if (n == 0 || n > 7) return false;
+  memcpy(uid, r + 13, n);
+  *uidLen = n;
+  return true;
+}
+
 // NDEF-URI-Präfixe laut NFC-Forum
 static const char *PREFIX[] = {"", "http://www.", "https://www.", "http://", "https://"};
 
@@ -45,12 +110,10 @@ static const char *PREFIX[] = {"", "http://www.", "https://www.", "http://", "ht
 bool readNdefUri(String &out) {
   uint8_t buf[128];
   int have = 0;
-  for (int page = 4; page < 4 + 32 && have < (int)sizeof(buf); page++) {
-    uint8_t p[4];
-    if (!nfc.mifareultralight_ReadPage(page, p)) return false;
-    memcpy(buf + have, p, 4);
-    have += 4;
-    if (have >= 4 && buf[0] == 0x03) {  // Länge des NDEF-TLV bekannt -> genug gelesen?
+  for (int page = 4; page < 4 + 32 && have < (int)sizeof(buf); page += 4) {
+    if (!readPages(page, buf + have)) return false;
+    have += 16;
+    if (buf[0] == 0x03) {  // Länge des NDEF-TLV bekannt -> genug gelesen?
       int hdr = (buf[1] == 0xFF) ? 4 : 2;
       int len = (buf[1] == 0xFF) ? (buf[2] << 8 | buf[3]) : buf[1];
       if (have >= hdr + len) break;
@@ -112,7 +175,8 @@ void setup() {
     }
   }
   Serial.printf("SAMConfig: %s\n", nfc.SAMConfig() ? "ok" : "FEHLER");
-  nfc.setPassiveActivationRetries(0x01);  // der PN532 sucht je Versuch ca. 150 ms; 1 Versuch passt zum Timeout unten
+  { const uint8_t cfg[] = {0x32, 0x05, 0xFF, 0x01, 0x01};  // RFConfiguration: MaxRetries (ATR, PSL, Passive) -> Passive nur 1 Versuch
+    uint8_t r[16]; pnCmd(cfg, sizeof cfg, r, sizeof r, 100); }
 
   BLEDevice::init("Zauberstab");
   BLEDevice::setMTU(185);
@@ -135,7 +199,7 @@ uint32_t lastSent = 0, lastBlink = 0;
 
 uint32_t lastBeat = 0, polls = 0, hits = 0, pollMs = 0, maxPollMs = 0;
 void loop() {
-  if (millis() - lastBeat > 5000) { lastBeat = millis(); Serial.printf("läuft (Firmware v5, %lu s, Suchläufe: %lu, Tags: %lu, letzter Lauf %lu ms, längster %lu ms), BLE %s\n", (unsigned long)(millis() / 1000), (unsigned long)polls, (unsigned long)hits, (unsigned long)pollMs, (unsigned long)maxPollMs, connected ? "verbunden" : "wartet"); }
+  if (millis() - lastBeat > 5000) { lastBeat = millis(); Serial.printf("läuft (Firmware v6, %lu s, Suchläufe: %lu, Tags: %lu, letzter Lauf %lu ms, längster %lu ms, Fehler ACK/Antwort/Lesen: %lu/%lu/%lu, IRQ %d), BLE %s\n", (unsigned long)(millis() / 1000), (unsigned long)polls, (unsigned long)hits, (unsigned long)pollMs, (unsigned long)maxPollMs, (unsigned long)errAck, (unsigned long)errResp, (unsigned long)errRead, digitalRead(PIN_PN532_IRQ), connected ? "verbunden" : "wartet"); }
   // kurzes Blinken alle 3 s zeigt „nicht mit dem Laptop verbunden"
   if (!connected && millis() - lastBlink > 3000) { lastBlink = millis(); flash(1, 30); }
 
@@ -143,7 +207,7 @@ void loop() {
   uint8_t uidLen = 0;
   polls++;
   uint32_t t0 = millis();
-  bool found = nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLen, 100);
+  bool found = findTag(uid, &uidLen);
   pollMs = millis() - t0;
   if (pollMs > maxPollMs) maxPollMs = pollMs;
   if (!found) {
