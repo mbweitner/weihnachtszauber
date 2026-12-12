@@ -39,3 +39,8 @@ def test_not_available_publicly(client, monkeypatch):
     import app.security as sec
     monkeypatch.setattr(sec, "PUBLIC", True)
     assert not sec._allowed("POST", "/api/zauberstab/scan")
+
+
+def test_uid_payload_wird_erklaert(client):
+    r = client.post("/api/zauberstab/scan", json={"payload": "UID:04A1B2C3D4E5F6"})
+    assert r.json()["status"] == "uid" and "04A1B2C3D4E5F6" in r.json()["text"]

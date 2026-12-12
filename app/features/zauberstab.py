@@ -35,6 +35,9 @@ async def scan(request: Request):
         data = await request.json()
     except ValueError:
         data = {}
+    raw = str(data.get("payload", "")).strip() if isinstance(data, dict) else ""
+    if raw.upper().startswith("UID:"):  # Tag ohne Weihnachtszauber-URL: nur die UID ist bekannt
+        return {"ok": False, "status": "uid", "text": f"Tag ohne Weihnachtszauber-URL (UID {raw[4:]}): bitte im Server auf den Sticker schreiben"}
     token = extract_token(str(data.get("payload", "")) if isinstance(data, dict) else "")
     if not token:
         return JSONResponse({"ok": False, "status": "ungueltig", "text": "Kein Weihnachtszauber-Sticker"}, status_code=400)

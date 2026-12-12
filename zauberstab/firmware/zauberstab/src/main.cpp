@@ -148,14 +148,15 @@ void loop() {
   Serial.printf("Tag erkannt, UID (%d Byte):", uidLen);
   for (uint8_t k = 0; k < uidLen; k++) Serial.printf(" %02X", uid[k]);
   Serial.println();
-  if (uidLen != 7) {  // NTAG/Ultralight haben eine 7-Byte-UID; 4 Byte = MIFARE Classic (nicht unterstützt)
-    Serial.println("Kein NTAG (MIFARE Classic?)");
-    flash(5, 60);
-    return;
-  }
+  // Beliebige Tags: Zuerst eine NDEF-URL versuchen (nur bei NTAG/Ultralight mit 7-Byte-UID); sonst die UID melden
   String uri;
-  if (!readNdefUri(uri)) { Serial.println("Keine NDEF-URL gelesen (Sticker leer, nicht NTAG oder zu kurz aufgelegt)"); flash(3, 60); return; }
-  String payload = toPayload(uri);
+  bool haveUri = (uidLen == 7) && readNdefUri(uri);
+  if (!haveUri) {
+    uri = "UID:";
+    for (uint8_t k = 0; k < uidLen; k++) { char h[3]; snprintf(h, sizeof h, "%02X", uid[k]); uri += h; }
+    Serial.println(uidLen == 7 ? "Keine NDEF-URL lesbar (Sticker leer?) -> melde UID" : "Kein NTAG -> melde UID");
+  }
+  String payload = haveUri ? toPayload(uri) : uri;
   Serial.println("Sticker: " + uri);
   if (payload == lastPayload && millis() - lastSent < 4000) { lastSent = millis(); return; }  // Sticker liegt noch auf
   lastPayload = payload;
