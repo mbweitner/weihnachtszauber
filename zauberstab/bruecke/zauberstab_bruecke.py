@@ -19,6 +19,7 @@ import urllib.error
 import urllib.request
 
 SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+BATTERIE_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 SCAN_UUID = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"      # Stab -> PC (Notify): Inhalt des Stickers (UTF-8)
 
 log = logging.getLogger("zauberstab")
@@ -26,7 +27,24 @@ log = logging.getLogger("zauberstab")
 
 def server_call(server, payload, password="", timeout=5):
     """Schickt den Sticker-Inhalt an den Server. Gibt das Ergebnis-Wörterbuch zurück (nie eine Ausnahme)."""
-    req = urllib.request.Request(server.rstrip("/") + "/api/zauberstab/scan", data=json.dumps({"payload": payload}).encode(),
+    return post_json(server, "/api/zauberstab/scan", {"payload": payload}, password, timeout)
+
+
+def akku_mv(data):
+    """Akkuspannung aus dem BLE-Wert (2 Byte, little endian, 0xFFFF = nicht gemessen); sonst None."""
+    if data is None or len(data) < 2:
+        return None
+    v = int.from_bytes(bytes(data[:2]), "little")
+    return None if v == 0xFFFF else v
+
+
+def send_status(server, verbunden, mv, password="", call=None):
+    """Meldet Verbindung und Akkustand an den Server (für die Seite /zauberstab)."""
+    return (call or post_json)(server, "/api/zauberstab/status", {"verbunden": verbunden, "akku_mv": mv}, password)
+
+
+def post_json(server, path, obj, password="", timeout=5):
+    req = urllib.request.Request(server.rstrip("/") + path, data=json.dumps(obj).encode(),
                                  headers={"Content-Type": "application/json"}, method="POST")
     if password:
         req.add_header("Authorization", "Basic " + base64.b64encode(f":{password}".encode()).decode())
@@ -64,6 +82,7 @@ async def run(args):
                 dev = await BleakScanner.find_device_by_filter(
                     lambda d, ad: SERVICE_UUID in [u.lower() for u in (ad.service_uuids or [])] or d.name == args.name, timeout=10)
             if not dev:
+                await loop.run_in_executor(None, send_status, args.server, False, None, args.passwort)
                 continue
             gone = asyncio.Event()
             async with BleakClient(dev, disconnected_callback=lambda _c: loop.call_soon_threadsafe(gone.set)) as cl:
@@ -73,8 +92,28 @@ async def run(args):
                     await loop.run_in_executor(None, handle_scan, data, args.server, args.passwort)
 
                 await cl.start_notify(SCAN_UUID, on_scan)
+                state = {"mv": None}
+
+                async def lese_akku():
+                    try:
+                        state["mv"] = akku_mv(await cl.read_gatt_char(BATTERIE_UUID))
+                    except Exception:  # ältere Firmware ohne Akku-Wert
+                        state["mv"] = None
+
+                async def melden():
+                    while not gone.is_set():
+                        await lese_akku()
+                        await loop.run_in_executor(None, send_status, args.server, True, state["mv"], args.passwort)
+                        try:
+                            await asyncio.wait_for(gone.wait(), 20)
+                        except asyncio.TimeoutError:
+                            pass
+
+                meldung = asyncio.ensure_future(melden())
                 await gone.wait()
+                meldung.cancel()
             log.warning("Verbindung zum Zauberstab verloren.")
+            await loop.run_in_executor(None, send_status, args.server, False, None, args.passwort)
         except Exception as e:
             log.warning("BLE-Fehler: %s", e)
         await asyncio.sleep(2)

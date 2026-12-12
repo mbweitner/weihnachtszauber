@@ -44,3 +44,23 @@ def test_not_available_publicly(client, monkeypatch):
 def test_uid_payload_wird_erklaert(client):
     r = client.post("/api/zauberstab/scan", json={"payload": "UID:04A1B2C3D4E5F6"})
     assert r.json()["status"] == "uid" and "04A1B2C3D4E5F6" in r.json()["text"]
+
+
+def test_status_und_log(client):
+    import app.features.zauberstab as z
+    z.STATE.update({"verbunden": False, "akku_mv": None, "gemeldet": 0.0})
+    assert client.get("/api/zauberstab/status").json()["bruecke"] is False
+    assert client.post("/api/zauberstab/status", json={"verbunden": True, "akku_mv": 3900}).json()["ok"]
+    s = client.get("/api/zauberstab/status").json()
+    assert s["bruecke"] and s["verbunden"] and s["akku_mv"] == 3900 and s["akku_prozent"] == 65
+    client.post("/api/zauberstab/status", json={"verbunden": True, "akku_mv": 65535})  # unbekannt
+    assert client.get("/api/zauberstab/status").json()["akku_prozent"] is None
+    client.post("/api/zauberstab/scan", json={"payload": "/t/nichtda"})
+    page = client.get("/zauberstab")
+    assert page.status_code == 200 and "nichtda" in page.text and "verbunden" in page.text
+
+
+def test_akku_prozent():
+    from app.features.zauberstab import akku_prozent
+    assert akku_prozent(None) is None
+    assert akku_prozent(3000) == 0 and akku_prozent(4300) == 100 and akku_prozent(3700) == 30

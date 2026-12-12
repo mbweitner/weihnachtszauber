@@ -86,10 +86,12 @@ Die Brücke verbindet sich per BLE mit dem Stab und ruft den Server auf. Sie bra
 ```bash
 cd zauberstab/bruecke
 ./run.sh                           # legt .venv an, installiert bleak, startet
-./run.sh --server http://127.0.0.1:8000
+./run.sh --server http://127.0.0.1:8000   # nur nötig, wenn die automatische Suche nicht passt
 ```
 
-Dauerbetrieb als Benutzerdienst: siehe Kommentar in `zauberstab-bruecke.service`. Mit Passwortschutz der Verwaltung (`WZ_ADMIN_PASSWORD`) setzt die Brücke das Passwort aus der gleichen Umgebungsvariablen. Läuft der Server mit HTTPS (`certs/`), `--server https://localhost:8443` verwenden.
+Ohne Angabe sucht die Brücke den lokalen Server selbst: zuerst `https://localhost:8443` (das selbst erstellte Zertifikat wird bei `localhost` akzeptiert), dann `http://127.0.0.1:8000`. Beim Start steht „Server: …“ in der Konsole.
+
+Dauerbetrieb als Benutzerdienst: siehe Kommentar in `zauberstab-bruecke.service`. Mit Passwortschutz der Verwaltung (`WZ_ADMIN_PASSWORD`) setzt die Brücke das Passwort aus der gleichen Umgebungsvariablen. Eine feste Adresse geht auch per `WZ_SERVER`.
 
 Der Stab spielt **immer auf dem Server** ab (PC-Lautsprecher bzw. dort angeschlossener Bluetooth-Lautsprecher), unabhängig von der Einstellung „Ausgabe". Begrüßung beim ersten Mal, Abspiel-Sperre, Stumm-Schalter, Testmodus und Statistik gelten wie beim Antippen mit dem Handy. Im öffentlichen Modus (Tunnel, PR #8) gibt es die Schnittstelle bewusst nicht: die Brücke muss auf den **Verwaltungsdienst im Heimnetz** (Port 8000/8443) zeigen, nicht auf den öffentlichen Dienst.
 
@@ -100,8 +102,27 @@ Der Stab spielt **immer auf dem Server** ab (PC-Lautsprecher bzw. dort angeschlo
 3. Reichweite prüfen (sollte 2–3 cm durch den 2-mm-Deckel schaffen). Zu schwach? Deckel dünner oder Sticker flacher auflegen; Metall hinter dem Sticker (Geschenkpapier-Folie, Dosen) schirmt ab.
 4. Erst danach in den Stern/Griff einbauen.
 
+## Status-Seite und Akkustand
+
+Im Server gibt es die Seite **🪄 Zauberstab** (`/zauberstab`, auch unter den Werkzeugen der Startseite). Sie zeigt, ob die Brücke läuft, ob der Stab verbunden ist, den Akkustand und die zuletzt gelesenen Sticker (Zeit, Inhalt, Ergebnis). Die Brücke meldet sich dafür alle 20 Sekunden beim Server. Im öffentlichen Modus gibt es die Seite nicht.
+
+**Akkustand (optional, 2 Widerstände + 1 Kondensator):** Der ESP32-C3 kann die Akkuspannung nur über einen Spannungsteiler messen (der Akku hat bis 4,2 V, der Pin verträgt höchstens 3,3 V).
+
+| Bauteil | Anschluss |
+|---|---|
+| Widerstand 100 kΩ | von **B+** am TP4056 (also direkt am Akku, vor dem Schalter) zu **GPIO4** |
+| Widerstand 100 kΩ | von **GPIO4** zu **GND** |
+| Kondensator 100 nF (optional, glättet die Messung) | von **GPIO4** zu **GND** |
+
+Der Teiler zieht rund 20 µA, das ist bei einem 1000-mAh-Akku vernachlässigbar. Danach in `src/main.cpp` `#define AKKU_MESSEN 0` auf `1` setzen und neu flashen. Ohne Teiler (Standard) wird die Akku-Zeile auf der Seite gar nicht angezeigt. Der Ladestand in Prozent ist aus der Spannung geschätzt (Kennlinie einer LiPo-Zelle) und während des Ladens am USB-C-Anschluss zu hoch.
+
 ## 7. Technische Details
 
-- BLE-Dienst `6e400001-b5a3-f393-e0a9-e50e24dcca9e`, Gerätename „Zauberstab". Die Eigenschaft `…0002` (Notify) meldet den Token (16 Zeichen, passt in ein BLE-Paket). Rückkanal gibt es nicht; das Ergebnis steht im Log der Brücke.
+- **Getestet (12.12.):** Sticker lesen, BLE, Brücke und Ton laufen; BLE-Reichweite ca. 15 m ohne Wand, auch mit Akku.
+- **Die IRQ-Leitung (PN532 `IRQ` an GPIO10) ist nötig.** Die Firmware wartet auf diese Leitung, bevor sie den PN532 ausliest. Die Standardabfrage der Adafruit-Bibliothek (ständig das Bereit-Byte per I2C lesen) lief mit dem ESP32-C3 jedes Mal ins Timeout (jeder Suchlauf 4 s, nie ein Tag). Ohne IRQ-Kabel findet die Firmware keine Tags.
+- DIP-Schalter am PN532: I2C = Schalter 1 **ON**, Schalter 2 **OFF** (Tabelle auf der Platine prüfen). Falsch gestellt: „PN532 nicht gefunden“.
+- Die Beilegkarte des PN532 ist MIFARE Classic, sie wird nicht als Sticker gelesen (es wird nur ihre UID gemeldet; der Server antwortet mit Status `uid`). Verwendbar sind NTAG213/215/216, die im Server beschrieben wurden.
+- Diagnose im `pio device monitor`: alle 5 s eine Zeile „läuft (Firmware vN, Suchläufe, Tags, Fehler ACK/Antwort/Lesen, IRQ-Pegel)“. Suchläufe müssen jeweils nur ca. 20 ms dauern.
+- BLE-Dienst `6e400001-b5a3-f393-e0a9-e50e24dcca9e`, Gerätename „Zauberstab". Die Eigenschaft `…0003` (Read/Notify) liefert die Akkuspannung in mV (2 Byte little endian, `0xFFFF` = nicht gemessen). Die Eigenschaft `…0002` (Notify) meldet den Token (16 Zeichen, passt in ein BLE-Paket). Rückkanal gibt es nicht; das Ergebnis steht im Log der Brücke.
 - Server: `POST /api/zauberstab/scan` mit `{"payload": "<URL oder Token>"}`, Antwort `{"ok":…, "status":…, "text":…}`.
 - Der Stab hat keine Kopplung/PIN: jeder in BLE-Reichweite könnte sich verbinden. Das Risiko beschränkt sich darauf, Zettel auf deinem PC abzuspielen, dafür müsste man einen gültigen Token kennen.
