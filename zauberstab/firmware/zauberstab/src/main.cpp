@@ -93,17 +93,26 @@ void setup() {
   Serial.println("Zauberstab startet");
   if (PIN_STATUS_LED >= 0) { pinMode(PIN_STATUS_LED, OUTPUT); digitalWrite(PIN_STATUS_LED, HIGH); }
 
+  pinMode(PIN_PN532_IRQ, INPUT_PULLUP);
+  nfc.begin();                       // ruft intern Wire.begin() mit den Standardpins (GPIO8/9) auf ...
+  Wire.end();                        // ... deshalb den Bus neu auf unsere Pins legen
   Wire.begin(PIN_SDA, PIN_SCL);
-  nfc.begin();
+  Wire.setClock(100000);
+  Wire.setTimeOut(100);               // der PN532 hält die Taktleitung beim Rechnen fest (Clock-Stretching)
   uint32_t ver = nfc.getFirmwareVersion();
   if (!ver) {
     while (true) {
       Serial.println("PN532 nicht gefunden – Kabel (SDA=GPIO6, SCL=GPIO7, IRQ=GPIO10, 3V3, GND) und DIP-Schalter (I2C) prüfen");
+      // I2C-Scan: der PN532 muss als 0x24 erscheinen. Keine Geräte = SDA/SCL/Strom/DIP-Schalter, 0x24 da = IRQ-Leitung prüfen
+      int n = 0;
+      for (uint8_t a = 1; a < 127; a++) { Wire.beginTransmission(a); if (Wire.endTransmission() == 0) { Serial.printf("  I2C-Gerät gefunden: 0x%02X\n", a); n++; } }
+      if (!n) Serial.println("  I2C-Scan: kein Gerät gefunden");
+      Serial.printf("  IRQ-Pegel (GPIO%d): %d (im Ruhezustand sollte 1 sein)\n", PIN_PN532_IRQ, digitalRead(PIN_PN532_IRQ));
       for (int i = 0; i < 3; i++) flash(1, 300);
     }
   }
   nfc.SAMConfig();
-  nfc.setPassiveActivationRetries(0x10);  // kurze Suche, damit die Schleife schnell bleibt
+  nfc.setPassiveActivationRetries(0x01);  // der PN532 sucht je Versuch ca. 150 ms; 1 Versuch passt zum Timeout unten
 
   BLEDevice::init("Zauberstab");
   BLEDevice::setMTU(185);
@@ -132,17 +141,20 @@ void loop() {
 
   uint8_t uid[7];
   uint8_t uidLen = 0;
-  if (!nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLen, 150)) {
+  if (!nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLen, 400)) {
     if (millis() - lastSent > 1500) lastPayload = "";  // Sticker entfernt -> neuer Scan erlaubt
     return;
   }
+  Serial.printf("Tag erkannt, UID (%d Byte):", uidLen);
+  for (uint8_t k = 0; k < uidLen; k++) Serial.printf(" %02X", uid[k]);
+  Serial.println();
   if (uidLen != 7) {  // NTAG/Ultralight haben eine 7-Byte-UID; 4 Byte = MIFARE Classic (nicht unterstützt)
     Serial.println("Kein NTAG (MIFARE Classic?)");
     flash(5, 60);
     return;
   }
   String uri;
-  if (!readNdefUri(uri)) { Serial.println("Keine NDEF-URL"); flash(3, 60); return; }
+  if (!readNdefUri(uri)) { Serial.println("Keine NDEF-URL gelesen (Sticker leer, nicht NTAG oder zu kurz aufgelegt)"); flash(3, 60); return; }
   String payload = toPayload(uri);
   Serial.println("Sticker: " + uri);
   if (payload == lastPayload && millis() - lastSent < 4000) { lastSent = millis(); return; }  // Sticker liegt noch auf
