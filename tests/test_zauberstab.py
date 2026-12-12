@@ -64,3 +64,7 @@ def test_akku_prozent():
     from app.features.zauberstab import akku_prozent
     assert akku_prozent(None) is None
     assert akku_prozent(3000) == 0 and akku_prozent(4300) == 100 and akku_prozent(3700) == 30
+
+
+def test_header_link(client):
+    assert 'href="/zauberstab"' in client.get("/").text
