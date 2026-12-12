@@ -98,7 +98,7 @@ void setup() {
   Wire.end();                        // ... deshalb den Bus neu auf unsere Pins legen
   Wire.begin(PIN_SDA, PIN_SCL);
   Wire.setClock(100000);
-  Wire.setTimeOut(100);               // der PN532 hält die Taktleitung beim Rechnen fest (Clock-Stretching)
+  Wire.setTimeOut(300);               // der PN532 hält die Taktleitung beim Rechnen fest (Clock-Stretching)
   uint32_t ver = nfc.getFirmwareVersion();
   if (!ver) {
     while (true) {
@@ -135,7 +135,7 @@ uint32_t lastSent = 0, lastBlink = 0;
 
 uint32_t lastBeat = 0, polls = 0, hits = 0, pollMs = 0, maxPollMs = 0;
 void loop() {
-  if (millis() - lastBeat > 5000) { lastBeat = millis(); Serial.printf("läuft (Firmware v4, %lu s, Suchläufe: %lu, Tags: %lu, letzter Lauf %lu ms, längster %lu ms), BLE %s\n", (unsigned long)(millis() / 1000), (unsigned long)polls, (unsigned long)hits, (unsigned long)pollMs, (unsigned long)maxPollMs, connected ? "verbunden" : "wartet"); }
+  if (millis() - lastBeat > 5000) { lastBeat = millis(); Serial.printf("läuft (Firmware v5, %lu s, Suchläufe: %lu, Tags: %lu, letzter Lauf %lu ms, längster %lu ms), BLE %s\n", (unsigned long)(millis() / 1000), (unsigned long)polls, (unsigned long)hits, (unsigned long)pollMs, (unsigned long)maxPollMs, connected ? "verbunden" : "wartet"); }
   // kurzes Blinken alle 3 s zeigt „nicht mit dem Laptop verbunden"
   if (!connected && millis() - lastBlink > 3000) { lastBlink = millis(); flash(1, 30); }
 
@@ -143,7 +143,7 @@ void loop() {
   uint8_t uidLen = 0;
   polls++;
   uint32_t t0 = millis();
-  bool found = nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLen, 400);
+  bool found = nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLen, 100);
   pollMs = millis() - t0;
   if (pollMs > maxPollMs) maxPollMs = pollMs;
   if (!found) {
