@@ -8,7 +8,10 @@
 //   SCAN     6e400002-…  (Notify)  Inhalt des Stickers, UTF-8, höchstens 20 Zeichen (der Token hat 16)
 #include <Adafruit_PN532.h>
 #include <Arduino.h>
-#include <NimBLEDevice.h>
+#include <BLE2902.h>
+#include <BLEDevice.h>
+#include <BLEServer.h>
+#include <BLEUtils.h>
 #include <Wire.h>
 
 // ---- Anschlüsse (ESP32-C3 SuperMini) ----
@@ -22,7 +25,7 @@
 #define SCAN_UUID "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
 
 Adafruit_PN532 nfc(PIN_PN532_IRQ, PIN_PN532_RST, &Wire);
-NimBLECharacteristic *scanChar;
+BLECharacteristic *scanChar;
 volatile bool connected = false;
 
 void flash(int n = 1, int ms = 80) {
@@ -30,9 +33,9 @@ void flash(int n = 1, int ms = 80) {
   for (int i = 0; i < n; i++) { digitalWrite(PIN_STATUS_LED, LOW); delay(ms); digitalWrite(PIN_STATUS_LED, HIGH); delay(ms); }
 }
 
-class ServerCb : public NimBLEServerCallbacks {
-  void onConnect(NimBLEServer *) override { connected = true; }
-  void onDisconnect(NimBLEServer *s) override { connected = false; NimBLEDevice::startAdvertising(); }
+class ServerCb : public BLEServerCallbacks {
+  void onConnect(BLEServer *) override { connected = true; }
+  void onDisconnect(BLEServer *) override { connected = false; BLEDevice::startAdvertising(); }
 };
 
 // NDEF-URI-Präfixe laut NFC-Forum
@@ -96,17 +99,18 @@ void setup() {
   nfc.SAMConfig();
   nfc.setPassiveActivationRetries(0x10);  // kurze Suche, damit die Schleife schnell bleibt
 
-  NimBLEDevice::init("Zauberstab");
-  NimBLEDevice::setMTU(185);
-  NimBLEServer *srv = NimBLEDevice::createServer();
+  BLEDevice::init("Zauberstab");
+  BLEDevice::setMTU(185);
+  BLEServer *srv = BLEDevice::createServer();
   srv->setCallbacks(new ServerCb());
-  NimBLEService *svc = srv->createService(SERVICE_UUID);
-  scanChar = svc->createCharacteristic(SCAN_UUID, NIMBLE_PROPERTY::NOTIFY | NIMBLE_PROPERTY::READ);
+  BLEService *svc = srv->createService(SERVICE_UUID);
+  scanChar = svc->createCharacteristic(SCAN_UUID, BLECharacteristic::PROPERTY_NOTIFY | BLECharacteristic::PROPERTY_READ);
+  scanChar->addDescriptor(new BLE2902());
   svc->start();
-  NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();
+  BLEAdvertising *adv = BLEDevice::getAdvertising();
   adv->addServiceUUID(SERVICE_UUID);
   adv->setScanResponse(true);
-  adv->start();
+  BLEDevice::startAdvertising();
   flash(2);
   Serial.println("Zauberstab bereit");
 }
