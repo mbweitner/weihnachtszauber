@@ -3,9 +3,10 @@
 <div class="card" id="wand">
   <div class="stat"><div class="n">Brücke (Laptop)</div><div style="flex:1;text-align:right"><span id="w-bruecke" class="badge {{ 'ok' if info.bruecke else 'warn' }}">{{ 'läuft' if info.bruecke else 'meldet sich nicht' }}</span></div></div>
   <div class="stat"><div class="n">Zauberstab</div><div style="flex:1;text-align:right"><span id="w-verb" class="badge {{ 'ok' if info.verbunden else 'warn' }}">{{ 'verbunden' if info.verbunden else 'nicht verbunden' }}</span></div></div>
+  {% if info.akku_mv is not none %}
   <div class="stat"><div class="n">Akku</div><div style="flex:1;text-align:right"><span id="w-akku" class="badge {{ 'ok' if info.akku_prozent is not none and info.akku_prozent >= 20 else 'warn' }}">{% if info.akku_prozent is not none %}{{ info.akku_prozent }} % ({{ '%.2f'|format(info.akku_mv / 1000) }} V){% else %}unbekannt{% endif %}</span></div></div>
+  {% endif %}
 </div>
-<p class="muted">Der Akkustand ist nur mit dem kleinen Spannungsteiler am Stab messbar (siehe docs/zauberstab.md), sonst steht dort „unbekannt“. Die Seite aktualisiert sich alle paar Sekunden von selbst.</p>
 <h2>Zuletzt gelesen</h2>
 <div class="card" id="w-log">{% for r in rows %}<div class="stat"><div class="n"><small class="tok">{{ r.ts }}</small></div>
   <div style="flex:1"><span class="tok">{{ r.payload }}</span><br><small class="muted">{{ r.status }}: {{ r.text }}</small></div></div>

@@ -114,7 +114,7 @@ Im Server gibt es die Seite **🪄 Zauberstab** (`/zauberstab`, auch unter den W
 | Widerstand 100 kΩ | von **GPIO4** zu **GND** |
 | Kondensator 100 nF (optional, glättet die Messung) | von **GPIO4** zu **GND** |
 
-Der Teiler zieht rund 20 µA, das ist bei einem 1000-mAh-Akku vernachlässigbar. Danach in `src/main.cpp` `#define AKKU_MESSEN 0` auf `1` setzen und neu flashen. Ohne Teiler zeigt die Seite „unbekannt“. Der Ladestand in Prozent ist aus der Spannung geschätzt (Kennlinie einer LiPo-Zelle) und während des Ladens am USB-C-Anschluss zu hoch.
+Der Teiler zieht rund 20 µA, das ist bei einem 1000-mAh-Akku vernachlässigbar. Danach in `src/main.cpp` `#define AKKU_MESSEN 0` auf `1` setzen und neu flashen. Ohne Teiler (Standard) wird die Akku-Zeile auf der Seite gar nicht angezeigt. Der Ladestand in Prozent ist aus der Spannung geschätzt (Kennlinie einer LiPo-Zelle) und während des Ladens am USB-C-Anschluss zu hoch.
 
 ## 7. Technische Details
 
