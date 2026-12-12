@@ -102,6 +102,15 @@ Der Stab spielt **immer auf dem Server** ab (PC-Lautsprecher bzw. dort angeschlo
 3. Reichweite prüfen (sollte 2–3 cm durch den 2-mm-Deckel schaffen). Zu schwach? Deckel dünner oder Sticker flacher auflegen; Metall hinter dem Sticker (Geschenkpapier-Folie, Dosen) schirmt ab.
 4. Erst danach in den Stern/Griff einbauen.
 
+## Alles mit einem Befehl starten
+
+```bash
+./start-zauberstab.sh            # startet Server und Brücke, zeigt die Adressen, Strg+C beendet beides
+./start-zauberstab.sh --verknuepfung   # einmalig: Ubuntu-Verknüpfung im Startmenü und auf dem Schreibtisch
+```
+
+Das Skript wählt HTTPS (Port 8443), wenn `certs/` vorhanden ist, sonst HTTP (Port 8000), und startet die Brücke mit der passenden Adresse. Es zeigt die Adresse für das Handy und die Sticker (mit der IP des PCs), die Adresse für den PC (`localhost`) und den Link zur Seite `/zauberstab`. Die Meldungen des Servers stehen in `server.log`.
+
 ## Status-Seite und Akkustand
 
 Im Server gibt es die Seite **🪄 Zauberstab** (`/zauberstab`, auch unter den Werkzeugen der Startseite). Sie zeigt, ob die Brücke läuft, ob der Stab verbunden ist, den Akkustand und die zuletzt gelesenen Sticker (Zeit, Inhalt, Ergebnis). Die Brücke meldet sich dafür alle 20 Sekunden beim Server. Im öffentlichen Modus gibt es die Seite nicht.
