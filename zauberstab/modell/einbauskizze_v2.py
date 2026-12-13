@@ -15,6 +15,7 @@ H1, H2 = (-12.2, -14.2), (13.4, 14.2)
 HOLE, PEG, BARB = 3.0, 2.5, 3.5
 ESP = (18.2, 24.6, 4.1); BAT = (25.5, 27.5, 8.2); TP = (17.2, 28.2, 4.3)
 CB, CL, GAP, EXTRA, ENDW, TOP = .5, .4, 4, 70, 3.2, 2
+ESP_D = 28   # Abstand des ESP32-Fachs vom oberen Griffende
 IW = GW - 2 * WALL; RIN = R * RATIO
 tx, ty = R * math.cos(math.radians(-54)), R * math.sin(math.radians(-54))
 NECK = -RIN - (GW / 2) * abs((-RIN - ty) / (0 - tx)) - .5
@@ -22,7 +23,7 @@ pts = [((R if i % 2 == 0 else RIN) * math.cos(math.radians(90 + i * 36)), (R if 
 raw = unary_union([Polygon(pts), box(-GW / 2, NECK, GW / 2, NECK + (-NECK - RIN + 8))])
 out = raw.buffer(-RT, join_style=2).buffer(RT).buffer(RV, join_style=2).buffer(-RV)
 esp_y, bat_y, tp_y = ESP[0] + 2 * CL, BAT[1] + 2 * CL, TP[1] + 2 * CL
-d_esp = EXTRA; d_bat = d_esp + esp_y + GAP; d_tp = d_bat + bat_y + GAP
+d_esp = ESP_D; d_bat = EXTRA + esp_y + GAP; d_tp = d_bat + bat_y + GAP
 TOTAL = TOP + d_tp + tp_y + ENDW
 
 fig = plt.figure(figsize=(18, 11), dpi=100)
@@ -55,7 +56,7 @@ part(-BAT[0] / 2, d_bat + CL, BAT[0], BAT[1], "#ffe082", "Akku\n25,5 × 27,5 × 
 part(-IW / 2 + CB, d_tp + CL, TP[0], TP[1], "#a5d6a7", "TP4056\nUSB-C → unten", "#2e7d32")
 swx = IW / 2 - (IW - TP[0] - 2 * CB) / 2
 ax.add_patch(Rectangle((swx - 4.3, -TOTAL + ENDW), 8.6, 3.7, fc="#b39ddb", ec="#4527a0")); ax.text(swx + 1, -TOTAL + ENDW + 6, "Schalter", ha="center", fontsize=8, color="#4527a0")
-ax.text(0, -(TOP + 35), "Leerstrecke 70 mm:\nGriff für Kinderhände,\nKabel", ha="center", fontsize=10, color="#555")
+ax.text(0, -(TOP + (ESP_D + esp_y + EXTRA + esp_y + GAP) / 2), f"Platz für Kabel\n({EXTRA + GAP - ESP_D:.0f} mm zwischen\nESP32 und Akku)", ha="center", va="center", fontsize=10, color="#555")
 ax.annotate("", (GW / 2 + 5, 0), (GW / 2 + 5, -TOTAL), arrowprops=dict(arrowstyle="<->")); ax.text(GW / 2 + 7, -TOTAL / 2, f"{TOTAL:.0f} lang", rotation=90, va="center", fontsize=9)
 ax.set_xlim(-26, 30); ax.set_ylim(-TOTAL - 6, 16)
 
