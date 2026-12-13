@@ -40,6 +40,7 @@ fil = 1.8;                     // Rundung der äußeren Kante (Boden und Deckelf
 /* [Griff] */
 gw = 33; extra = 70;           // V1: extra = 30. Griff ist dadurch ca. 40 mm länger
 gap = 4; endw = 3.2; top_wall = 2; grip_r = 8;
+esp_d = 28;                    // Abstand ESP32-Fach vom oberen Griffende (Stern). Früher = extra (70): ESP lag direkt am Akku, für die Kabel war kein Platz.
 usb_w = 10.4; usb_h = 4.4; usb_z0 = 2.4;
 
 $fn = 48;
@@ -109,7 +110,8 @@ module stern_deckel() {
 // ---------- Griff ----------
 iw = gw - 2 * wall;
 esp_y = esp[0] + 2 * c_len; bat_y = bat[1] + 2 * c_len; tp_y = tp[1] + 2 * c_len;
-d_esp = extra; d_bat = d_esp + esp_y + gap; d_tp = d_bat + bat_y + gap;
+d_esp = esp_d; d_bat = extra + esp_y + gap;   // Akku und TP4056 bleiben an ihrem Platz, nur der ESP32 rückt Richtung Stern -> Außenmaße und Deckel unverändert
+d_tp = d_bat + bat_y + gap;
 inner_l = d_tp + tp_y; total_l = top_wall + inner_l + endw;
 
 module grip2d() hull() {   // oben schmal wie der Kragen (Radius r_tip), unten kräftig gerundet

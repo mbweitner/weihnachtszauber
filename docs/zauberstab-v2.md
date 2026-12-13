@@ -5,7 +5,8 @@ Zweite Bauvariante nach dem Probedruck von V1. Elektronik, Verdrahtung und Firmw
 ## Was ist neu
 
 - **PN532 rastet ein, ohne Kleben.** Im Stern stehen zwei federnde Zapfen genau in den beiden diagonalen Befestigungslöchern der Platine. Sie haben eine kleine Rastnase und einen Schlitz. Die Platine wird von oben aufgedrückt und sitzt fest. Sie liegt auf 7 mm hohen Auflagen, damit die Bauteile 1 mm unter dem Deckel bleiben, und an den beiden anderen Ecken halten Anschläge sie in Position.
-- **Längerer Griff:** 160 mm statt 120 mm (die Leerstrecke oben ist 70 statt 30 mm lang). Der ganze Stab ist ca. 272 mm lang, der Griff passt gut in eine Kinderhand.
+- **Längerer Griff:** 160 mm statt 120 mm (die Strecke vor dem Akku ist 70 statt 30 mm lang).
+- **ESP32-Fach weiter oben (13.12.):** Das Fach für den ESP32-C3 beginnt 28 mm unter dem oberen Griffende (`esp_d` in `zauberstab_v2.scad`), nicht mehr direkt am Akku. Dazwischen sind 46 mm Platz für die Kabel. Außenmaße, Deckel, Akku, TP4056, Schalter und Ladebuchse sind unverändert. Das USB-C-Fenster des ESP32 wandert mit. Der ganze Stab ist ca. 272 mm lang, der Griff passt gut in eine Kinderhand.
 - **Engere Passungen:** 0,5 mm Luft um die Bauteile statt 0,8 mm, dazu Klemmrippen für Akku, ESP32-C3 und TP4056. Sie sollen ohne Heißkleber halten, bei Bedarf trotzdem etwas Heißkleber dazu.
 - **Kindgerecht:** Spitzen des Sterns mit 3,5 mm Radius abgerundet, Täler mit 3 mm, Boden und Frontkante des Deckels gerundet, Griffende kräftig gerundet (8 mm). Keine Handschlaufe (Strangulationsgefahr), keine losen Kleinteile, keine Schrauben.
 
